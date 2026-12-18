@@ -1,0 +1,72 @@
+/** A point in (u, v) state space. */
+export type Vec2 = readonly [number, number];
+
+/** A 2×2 matrix in row-major order: [a11, a12, a21, a22]. */
+export type Mat2 = readonly [number, number, number, number];
+
+export interface ParamSpec {
+  readonly key: string;
+  readonly label: string;
+  /** LaTeX symbol shown next to the control. */
+  readonly tex: string;
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  readonly description: string;
+}
+
+export interface Preset {
+  readonly name: string;
+  readonly params: Readonly<Record<string, number>>;
+  readonly note?: string;
+}
+
+export interface ModelDefaults {
+  readonly params: Readonly<Record<string, number>>;
+  readonly Du: number;
+  readonly Dv: number;
+  readonly dt: number;
+  readonly stepsPerFrame: number;
+}
+
+/**
+ * A two-species reaction–diffusion model
+ *
+ *   ∂u/∂t = D_u ∇²u + f(u, v)
+ *   ∂v/∂t = D_v ∇²v + g(u, v)
+ *
+ * This object is the single source of truth for a model: the GPU shader, the
+ * CPU reference solver, the UI controls and the linear stability analysis are
+ * all derived from it. Reaction parameters travel as a packed array in the
+ * order of `params` (at most four, matching the shader's `vec4 u_params`).
+ */
+export interface ReactionModel {
+  readonly id: string;
+  readonly name: string;
+  readonly summary: string;
+  /** LaTeX, one equation per species. */
+  readonly equations: readonly [string, string];
+  readonly params: readonly ParamSpec[];
+  readonly defaults: ModelDefaults;
+  readonly presets: readonly Preset[];
+  /** The two params spanning the parameter map and the spatial sweep (x, y). */
+  readonly map: { readonly x: string; readonly y: string };
+  /**
+   * GLSL function body. In scope: `vec2 s` (the state u, v) and `vec4 p`
+   * (packed params). Must return `vec2(f, g)`.
+   */
+  readonly glslReaction: string;
+  reaction(s: Vec2, p: readonly number[]): Vec2;
+  /** ∂(f, g)/∂(u, v) evaluated at s. */
+  jacobian(s: Vec2, p: readonly number[]): Mat2;
+  /** The homogeneous steady state relevant to Turing analysis, if one exists. */
+  steadyState(p: readonly number[]): Vec2 | null;
+  /** Background state; also what the eraser paints. */
+  baseState(p: readonly number[]): Vec2;
+  /** What the brush paints. */
+  seedState(p: readonly number[]): Vec2;
+  /** 'seeds': base state plus square seeds. 'noise': steady state plus small noise. */
+  readonly initialCondition: 'seeds' | 'noise';
+  /** Default channel to show, and a colour range for each channel [u, v]. */
+  readonly display: { readonly channel: 0 | 1; readonly ranges: readonly [Vec2, Vec2] };
+}
