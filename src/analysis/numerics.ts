@@ -24,3 +24,12 @@ export const LAPLACIAN_SPECTRAL_RADIUS: Record<Stencil, number> = {
 export function explicitEulerDtLimit(stencil: Stencil, Dmax: number): number {
   return Dmax > 0 ? 2 / (LAPLACIAN_SPECTRAL_RADIUS[stencil] * Dmax) : Infinity;
 }
+
+/**
+ * Per-step amplification of the checkerboard mode under explicit Euler
+ * diffusion: G = 1 − Δt D ρ. Each step multiplies its amplitude by G, so
+ * |G| > 1 means it grows, flipping sign every step.
+ */
+export function checkerboardGain(stencil: Stencil, D: number, dt: number): number {
+  return 1 - dt * D * LAPLACIAN_SPECTRAL_RADIUS[stencil];
+}

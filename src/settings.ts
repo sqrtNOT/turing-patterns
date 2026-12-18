@@ -4,7 +4,7 @@
  * can be unit-tested; the reactive store lives in `state.svelte.ts`.
  */
 import type { Boundary, Stencil } from './analysis/numerics';
-import { COMMON_PARAMS, getModel, MODELS, type ReactionModel } from './models';
+import { COMMON_PARAMS, getModel, MODELS, paramSpec, type ParamSpec, type ReactionModel } from './models';
 import { COLORMAP_IDS, type ColormapId } from './gpu/colormaps';
 
 export const GRID_SIZES = [128, 256, 512, 1024] as const;
@@ -22,9 +22,18 @@ export interface Settings {
   gridSize: GridSize;
   /** Vary the two map params across the domain instead of using the sliders. */
   sweep: boolean;
+  /** Region of the parameter map swept across the domain: [x min, x max, y min, y max]. */
+  sweepRange: [number, number, number, number];
   channel: 0 | 1;
   colormap: ColormapId;
   brushRadius: number;
+}
+
+/** The whole parameter map: the slider ranges of the model's two map params. */
+export function fullSweepRange(model: ReactionModel): [number, number, number, number] {
+  const x = paramSpec(model, model.map.x);
+  const y = paramSpec(model, model.map.y);
+  return [x.min, x.max, y.min, y.max];
 }
 
 export function defaultSettings(model: ReactionModel = MODELS[0]): Settings {
@@ -39,6 +48,7 @@ export function defaultSettings(model: ReactionModel = MODELS[0]): Settings {
     boundary: 'periodic',
     gridSize: 256,
     sweep: false,
+    sweepRange: fullSweepRange(model),
     channel: model.display.channel,
     colormap: 'viridis',
     brushRadius: 6,
@@ -56,7 +66,10 @@ export function encodeSettings(s: Settings): string {
   q.set('stencil', s.stencil);
   q.set('boundary', s.boundary);
   q.set('grid', String(s.gridSize));
-  if (s.sweep) q.set('sweep', '1');
+  if (s.sweep) {
+    q.set('sweep', '1');
+    q.set('range', s.sweepRange.join(','));
+  }
   q.set('channel', s.channel === 0 ? 'u' : 'v');
   q.set('cmap', s.colormap);
   return q.toString();
@@ -99,6 +112,18 @@ export function decodeSettings(hash: string): Settings | null {
   const size = GRID_SIZES.find((g) => g === grid);
   if (size) s.gridSize = size;
   s.sweep = q.get('sweep') === '1';
+  const range = q.get('range')?.split(',').map(Number);
+  if (range?.length === 4 && range.every(Number.isFinite)) {
+    const fit = (a: number, b: number, spec: ParamSpec): [number, number] => {
+      const lo = clamp(Math.min(a, b), spec.min, spec.max);
+      const hi = clamp(Math.max(a, b), spec.min, spec.max);
+      return hi > lo ? [lo, hi] : [spec.min, spec.max];
+    };
+    s.sweepRange = [
+      ...fit(range[0], range[1], paramSpec(model, model.map.x)),
+      ...fit(range[2], range[3], paramSpec(model, model.map.y)),
+    ];
+  }
   const channel = q.get('channel');
   if (channel === 'u' || channel === 'v') s.channel = channel === 'u' ? 0 : 1;
   const cmap = q.get('cmap');

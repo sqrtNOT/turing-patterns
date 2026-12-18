@@ -6,6 +6,7 @@ describe('URL settings', () => {
   it('round-trips', () => {
     const s = { ...defaultSettings(getModel('schnakenberg')), sweep: true, stencil: '5pt' as const, gridSize: 512 as const };
     s.params.a = 0.123;
+    s.sweepRange = [0.05, 0.2, 0.5, 1.5];
     expect(decodeSettings(`#${encodeSettings(s)}`)).toEqual(s);
   });
 
@@ -17,6 +18,14 @@ describe('URL settings', () => {
     expect(s.gridSize).toBe(256);
     expect(s.stencil).toBe('9pt');
     expect(s.colormap).toBe('viridis');
+  });
+
+  it('repairs an invalid sweep range', () => {
+    const s = decodeSettings('#model=gray-scott&sweep=1&range=0.07,0.04,-1,0.05')!;
+    expect(s.sweepRange).toEqual([0.04, 0.07, 0, 0.05]);
+    const degenerate = decodeSettings('#model=gray-scott&sweep=1&range=0.05,0.05,0,1')!;
+    expect(degenerate.sweepRange.slice(0, 2)).toEqual([0.03, 0.075]);
+    expect(decodeSettings('#model=gray-scott&sweep=1&range=1,2,x')!.sweepRange).toEqual([0.03, 0.075, 0, 0.1]);
   });
 
   it('rejects unknown models', () => {

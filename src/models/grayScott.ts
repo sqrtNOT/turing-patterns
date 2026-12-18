@@ -69,7 +69,11 @@ export const grayScott: ReactionModel = {
     { name: 'Mitosis', params: { F: 0.0367, k: 0.0649 }, note: 'Spots grow and divide like cells.' },
     { name: 'Coral', params: { F: 0.0545, k: 0.062 }, note: 'Branching growth that fills space.' },
     { name: 'Spots', params: { F: 0.035, k: 0.065 } },
-    { name: 'Labyrinth', params: { F: 0.029, k: 0.057 } },
+    {
+      name: 'Labyrinth',
+      params: { F: 0.029, k: 0.057 },
+      note: 'A self-repairing maze: erase part of it and the stripes grow back.',
+    },
     { name: 'Worms', params: { F: 0.078, k: 0.061 } },
     { name: 'Solitons', params: { F: 0.03, k: 0.062 }, note: 'Stable spots that neither grow nor divide.' },
     { name: 'Waves', params: { F: 0.014, k: 0.045 }, note: 'Travelling pulses.' },

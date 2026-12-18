@@ -5,22 +5,55 @@
   import { getModel, packParams, paramIndex, paramSpec } from '../models';
   import { createInitialState } from '../sim/initialState';
   import { runtime, settings } from '../state.svelte';
+  import BlowupNotice from './BlowupNotice.svelte';
 
   /** Frames between FFT measurements of the running pattern. */
   const ANALYSIS_INTERVAL = 30;
   /** Side of the region read back for the FFT (power of two). */
   const ANALYSIS_SIZE = 256;
+  /** Values this large (or NaN) mean the integration has unambiguously diverged. */
+  const DIVERGED = 1e3;
+  /** Most single steps replayed while looking for the onset of a blow-up. */
+  const MAX_REPLAY = 4000;
 
   let canvas: HTMLCanvasElement;
   let sim: Simulator | null = $state.raw(null);
   let seed = 1;
+  /** Step count at the last checkpoint (the last frame that looked healthy). */
+  let checkpointSteps = 0;
+
+  /**
+   * Values beyond twice the colour range are off the scale: a physical pattern
+   * never gets there, so it marks the onset of a numerical blow-up.
+   */
+  function onsetThreshold(): number {
+    const [u, v] = getModel(settings.modelId).display.ranges;
+    return 2 * Math.max(...u.map(Math.abs), ...v.map(Math.abs));
+  }
+
+  /**
+   * Called once the state has diverged. Rewinds to the last healthy frame and
+   * replays single steps until values first leave the physical range, then
+   * pauses there, so what's on screen is the instability as it starts (a
+   * growing checkerboard) rather than a field of NaNs.
+   */
+  function catchBlowup(s: Simulator, u: StepUniforms) {
+    const onset = onsetThreshold();
+    s.restoreCheckpoint();
+    runtime.steps = checkpointSteps;
+    for (let i = 0; i < MAX_REPLAY; i++) {
+      s.step(1, u);
+      runtime.steps++;
+      const h = s.checkHealth();
+      if (!h || !h.finite || h.maxAbs > onset) break;
+    }
+    runtime.running = false;
+    runtime.blowup = { step: runtime.steps, dt: settings.dt };
+  }
 
   function stepUniforms(): StepUniforms {
     const model = getModel(settings.modelId);
-    const range = (key: string) => {
-      const spec = paramSpec(model, key);
-      return [spec.min, spec.max] as const;
-    };
+    const [x0, x1, y0, y1] = settings.sweepRange;
     return {
       params: packParams(model, settings.params),
       Du: settings.Du,
@@ -31,9 +64,9 @@
       sweep: settings.sweep
         ? {
             xIndex: paramIndex(model, model.map.x),
-            xRange: range(model.map.x),
+            xRange: [x0, x1],
             yIndex: paramIndex(model, model.map.y),
-            yRange: range(model.map.y),
+            yRange: [y0, y1],
           }
         : null,
     };
@@ -41,7 +74,13 @@
 
   function renderOptions(): RenderOptions {
     const model = getModel(settings.modelId);
-    return { channel: settings.channel, range: model.display.ranges[settings.channel], colormap: settings.colormap };
+    return {
+      channel: settings.channel,
+      range: model.display.ranges[settings.channel],
+      colormap: settings.colormap,
+      // Interpolation would blur a cell-scale checkerboard into a flat colour.
+      pixelated: runtime.blowup !== null,
+    };
   }
 
   function measure(s: Simulator) {
@@ -90,11 +129,15 @@
     const s = sim;
     const model = getModel(settings.modelId);
     const n = settings.gridSize;
-    void settings.sweep;
+    // A new sweep region restarts from fresh seeds, like toggling the sweep.
+    if (settings.sweep) void [...settings.sweepRange];
     void runtime.resetCount;
     if (!s) return;
     untrack(() => {
       s.load(createInitialState(model, settings.params, n, seed++), n);
+      s.saveCheckpoint();
+      checkpointSteps = 0;
+      runtime.blowup = null;
       runtime.steps = 0;
       runtime.measuredK = null;
       runtime.spectrum = null;
@@ -128,11 +171,22 @@
       raf = requestAnimationFrame(tick);
       const singleStep = runtime.stepRequests !== handledSteps;
       handledSteps = runtime.stepRequests;
+      if (runtime.running && runtime.blowup) runtime.blowup = null; // resumed after a blow-up
       if (runtime.running || singleStep) {
         const n = runtime.running ? settings.stepsPerFrame : 1;
-        s.step(n, stepUniforms());
+        const u = stepUniforms();
+        s.step(n, u);
         runtime.steps += n;
-        if (++frame % ANALYSIS_INTERVAL === 0 || singleStep) measure(s);
+        const health = s.checkHealth();
+        if (health && (!health.finite || health.maxAbs > DIVERGED)) {
+          catchBlowup(s, u);
+        } else {
+          if (health && health.maxAbs <= onsetThreshold()) {
+            s.saveCheckpoint();
+            checkpointSteps = runtime.steps;
+          }
+          if (++frame % ANALYSIS_INTERVAL === 0 || singleStep) measure(s);
+        }
       }
       s.render(renderOptions());
       if (runtime.snapshotRequests !== handledSnapshots) {
@@ -191,7 +245,40 @@
 
   function onpointermove(e: PointerEvent) {
     if (painting) paintTo(e);
+    updateProbe(e);
   }
+
+  // ── Sweep probe: which parameters sit under the pointer ─────────────────────
+  let hover: { left: number; top: number; flip: boolean } | null = $state(null);
+
+  function updateProbe(e: PointerEvent) {
+    if (!settings.sweep) {
+      clearProbe();
+      return;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const fx = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+    const fy = Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height));
+    runtime.probe = { x: fx, y: 1 - fy };
+    hover = { left: fx * 100, top: fy * 100, flip: fx > 0.65 };
+  }
+
+  function clearProbe() {
+    runtime.probe = null;
+    hover = null;
+  }
+
+  const probeLabel = $derived.by(() => {
+    const probe = runtime.probe;
+    if (!probe || !settings.sweep) return null;
+    const model = getModel(settings.modelId);
+    const [x0, x1, y0, y1] = settings.sweepRange;
+    const fmt = (key: string, v: number) => {
+      const digits = Math.max(0, -Math.floor(Math.log10(paramSpec(model, key).step)));
+      return `${key} = ${v.toFixed(digits)}`;
+    };
+    return [fmt(model.map.x, x0 + probe.x * (x1 - x0)), fmt(model.map.y, y0 + probe.y * (y1 - y0))];
+  });
 
   function onpointerup() {
     painting = false;
@@ -207,8 +294,17 @@
     {onpointermove}
     {onpointerup}
     onpointercancel={onpointerup}
+    onpointerleave={clearProbe}
     oncontextmenu={(e) => e.preventDefault()}
   ></canvas>
+  {#if hover && probeLabel}
+    <div class="probe" class:flip={hover.flip} style:left="{hover.left}%" style:top="{hover.top}%" aria-hidden="true">
+      {#each probeLabel as line (line)}<span>{line}</span>{/each}
+    </div>
+  {/if}
+  {#if runtime.blowup}
+    <BlowupNotice />
+  {/if}
   {#if runtime.error}
     <div class="error" role="alert">
       <strong>The simulation could not start.</strong>
@@ -234,6 +330,23 @@
     height: 100%;
     cursor: crosshair;
     touch-action: none;
+  }
+  .probe {
+    position: absolute;
+    display: grid;
+    padding: 4px 8px;
+    transform: translate(14px, -50%);
+    pointer-events: none;
+    border-radius: 6px;
+    background: rgba(11, 13, 18, 0.85);
+    border: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    white-space: nowrap;
+    color: var(--measured);
+  }
+  .probe.flip {
+    transform: translate(calc(-100% - 14px), -50%);
   }
   .error {
     position: absolute;

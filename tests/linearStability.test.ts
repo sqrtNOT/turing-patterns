@@ -5,7 +5,7 @@ import {
   eigenvalues,
   growthRate,
 } from '../src/analysis/linearStability';
-import { explicitEulerDtLimit } from '../src/analysis/numerics';
+import { checkerboardGain, explicitEulerDtLimit } from '../src/analysis/numerics';
 import { getModel, MODELS, packParams } from '../src/models';
 import type { Mat2 } from '../src/models';
 
@@ -130,5 +130,16 @@ describe('explicitEulerDtLimit', () => {
   it('reduces to dx²/(4D) for the 5-point stencil', () => {
     expect(explicitEulerDtLimit('5pt', 0.5)).toBeCloseTo(0.5, 12);
     expect(explicitEulerDtLimit('9pt', 0.5)).toBeCloseTo(0.75, 12);
+  });
+});
+
+describe('checkerboardGain', () => {
+  it('crosses -1 exactly at the stability limit', () => {
+    for (const stencil of ['5pt', '9pt'] as const) {
+      const limit = explicitEulerDtLimit(stencil, 0.3);
+      expect(checkerboardGain(stencil, 0.3, limit)).toBeCloseTo(-1, 12);
+      expect(Math.abs(checkerboardGain(stencil, 0.3, 0.9 * limit))).toBeLessThan(1);
+      expect(Math.abs(checkerboardGain(stencil, 0.3, 1.1 * limit))).toBeGreaterThan(1);
+    }
   });
 });

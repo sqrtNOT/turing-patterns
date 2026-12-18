@@ -32,7 +32,11 @@
   <p class="summary">{live.model.summary}</p>
   <div class="chips" role="group" aria-label="Presets">
     {#each live.model.presets as preset (preset.name)}
-      <button class="chip" title={preset.note} onclick={() => applyPreset(preset)}>{preset.name}</button>
+      {@const active =
+        !settings.sweep && Object.entries(preset.params).every(([k, v]) => Math.abs(settings.params[k] - v) < 1e-9)}
+      <button class="chip" class:active aria-pressed={active} title={preset.note} onclick={() => applyPreset(preset)}>
+        {preset.name}
+      </button>
     {/each}
   </div>
 </Panel>
@@ -119,7 +123,7 @@
           aria-label={id}
           title={id}
           class:active={settings.colormap === id}
-          style:background={colormapCss(id)}
+          style:background-image={colormapCss(id)}
           onclick={() => (settings.colormap = id)}
         ></button>
       {/each}
@@ -154,6 +158,10 @@
     font-size: 0.75rem;
     border-radius: 999px;
   }
+  .chip.active {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
   .field + .field {
     margin-top: 12px;
   }
@@ -184,6 +192,8 @@
     padding: 0;
     border-radius: 5px;
     border: 2px solid transparent;
+    /* Start the gradient under the border, or it repeats there as a stray stripe. */
+    background-origin: border-box;
     cursor: pointer;
   }
   .swatches button.active {

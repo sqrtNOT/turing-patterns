@@ -11,6 +11,7 @@ import {
   type RenderTarget,
 } from './gl';
 import displaySource from './shaders/display.frag?raw';
+import healthSource from './shaders/health.frag?raw';
 import vertexSource from './shaders/fullscreen.vert?raw';
 import paintSource from './shaders/paint.frag?raw';
 import stepSource from './shaders/step.frag?raw';
@@ -38,7 +39,19 @@ export interface RenderOptions {
   readonly channel: 0 | 1;
   readonly range: Vec2;
   readonly colormap: ColormapId;
+  /** Show grid cells as hard-edged squares instead of interpolating between them. */
+  readonly pixelated?: boolean;
 }
+
+export interface Health {
+  /** Largest |u| or |v| anywhere on the grid. */
+  readonly maxAbs: number;
+  /** False once any cell is NaN or infinite. */
+  readonly finite: boolean;
+}
+
+/** Side of the coarse grid the health check reduces the state to. */
+const HEALTH_SIZE = 16;
 
 const oneHot = (i: number) => [0, 1, 2, 3].map((j) => (j === i ? 1 : 0));
 
@@ -52,6 +65,10 @@ export class Simulator {
   readonly format: FloatFormat;
   private readonly paintProgram: Program;
   private readonly displayProgram: Program;
+  private readonly healthProgram: Program;
+  private readonly nearestSampler: WebGLSampler;
+  private health: RenderTarget | null = null;
+  private checkpointTarget: RenderTarget | null = null;
   private readonly vao: WebGLVertexArrayObject;
   private readonly lut: WebGLTexture;
   private stepProgram: Program | null = null;
@@ -72,9 +89,14 @@ export class Simulator {
     this.format = chooseFloatFormat(gl);
     this.paintProgram = new Program(gl, vertexSource, paintSource);
     this.displayProgram = new Program(gl, vertexSource, displaySource);
+    this.healthProgram = new Program(gl, vertexSource, healthSource);
     const vao = gl.createVertexArray();
     const lut = gl.createTexture();
-    if (!vao || !lut) throw new GLError('Could not allocate GPU resources');
+    const sampler = gl.createSampler();
+    if (!vao || !lut || !sampler) throw new GLError('Could not allocate GPU resources');
+    gl.samplerParameteri(sampler, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.samplerParameteri(sampler, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    this.nearestSampler = sampler;
     this.vao = vao;
     this.lut = lut;
   }
@@ -97,7 +119,9 @@ export class Simulator {
     if (data.length !== n * n * 4) throw new RangeError('State size does not match grid size');
     if (n !== this.size || !this.targets) {
       this.targets?.forEach((t) => deleteRenderTarget(gl, t));
+      if (this.checkpointTarget) deleteRenderTarget(gl, this.checkpointTarget);
       this.targets = [createRenderTarget(gl, this.format, n, null), createRenderTarget(gl, this.format, n, null)];
+      this.checkpointTarget = createRenderTarget(gl, this.format, n, null);
       this.size = n;
     }
     this.current = 0;
@@ -169,6 +193,7 @@ export class Simulator {
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.targets[this.current].texture);
+    gl.bindSampler(0, opts.pixelated ? this.nearestSampler : null);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.lut);
     this.displayProgram
@@ -179,6 +204,65 @@ export class Simulator {
       .vec2('u_range', opts.range[0], opts.range[1]);
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindSampler(0, null);
+  }
+
+  /** Copies the current state into the checkpoint texture. */
+  saveCheckpoint(): void {
+    if (this.targets && this.checkpointTarget) this.blit(this.targets[this.current], this.checkpointTarget);
+  }
+
+  /** Replaces the current state with the last checkpoint. */
+  restoreCheckpoint(): void {
+    if (this.targets && this.checkpointTarget) this.blit(this.checkpointTarget, this.targets[this.current]);
+  }
+
+  private blit(from: RenderTarget, to: RenderTarget): void {
+    const { gl } = this;
+    const n = this.size;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from.framebuffer);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to.framebuffer);
+    gl.blitFramebuffer(0, 0, n, n, 0, 0, n, n, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+  }
+
+  /**
+   * Largest magnitude anywhere on the grid, and whether everything is finite.
+   * Reduces the state to a 16×16 grid on the GPU and reads back only that,
+   * so it is cheap enough to run every frame. Returns null if this device
+   * cannot read float textures back.
+   */
+  checkHealth(): Health | null {
+    const { gl } = this;
+    if (!this.targets) return null;
+    if (!this.health) {
+      this.health = createRenderTarget(gl, this.format, HEALTH_SIZE, null);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.health.framebuffer);
+    gl.viewport(0, 0, HEALTH_SIZE, HEALTH_SIZE);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.targets[this.current].texture);
+    this.healthProgram
+      .use()
+      .int('u_state', 0)
+      .int('u_block', Math.max(1, Math.floor(this.size / HEALTH_SIZE)));
+    gl.bindVertexArray(this.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) !== gl.FLOAT && this.format.label !== 'float32') {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return null;
+    }
+    const data = new Float32Array(HEALTH_SIZE * HEALTH_SIZE * 4);
+    gl.readPixels(0, 0, HEALTH_SIZE, HEALTH_SIZE, gl.RGBA, gl.FLOAT, data);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    let maxAbs = 0;
+    let finite = true;
+    for (let i = 0; i < data.length; i += 4) {
+      maxAbs = Math.max(maxAbs, data[i], data[i + 1]);
+      if (data[i + 2] > 0) finite = false;
+    }
+    return { maxAbs, finite };
   }
 
   /**
@@ -205,7 +289,11 @@ export class Simulator {
   dispose(): void {
     const { gl } = this;
     this.targets?.forEach((t) => deleteRenderTarget(gl, t));
+    if (this.checkpointTarget) deleteRenderTarget(gl, this.checkpointTarget);
+    if (this.health) deleteRenderTarget(gl, this.health);
     this.stepProgram?.dispose();
+    this.healthProgram.dispose();
+    gl.deleteSampler(this.nearestSampler);
     this.paintProgram.dispose();
     this.displayProgram.dispose();
     gl.deleteVertexArray(this.vao);

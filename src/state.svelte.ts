@@ -23,6 +23,10 @@ export const runtime = $state({
   measuredK: null as number | null,
   spectrum: null as RadialSpectrum | null,
   error: null as string | null,
+  /** Pointer position over the simulation as fractions of its width and height (y up). */
+  probe: null as { x: number; y: number } | null,
+  /** Set when the integration diverged; the simulation is paused at its onset. */
+  blowup: null as { step: number; dt: number } | null,
 });
 
 export function selectModel(id: string): void {
