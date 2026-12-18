@@ -21,6 +21,7 @@ function steadyState([a, b]: readonly number[]): Vec2 | null {
 export const schnakenberg: ReactionModel = {
   id: 'schnakenberg',
   name: 'Schnakenberg',
+  species: ['u', 'v'],
   summary:
     'The textbook activator–substrate system. Unlike Gray–Scott, its patterns grow ' +
     'straight out of noise through a genuine Turing instability, so the dispersion ' +
@@ -60,10 +61,35 @@ export const schnakenberg: ReactionModel = {
   ],
   defaults: { params: { a: 0.1, b: 0.9, gamma: 0.06 }, Du: 0.1, Dv: 2, dt: 0.1, stepsPerFrame: 40 },
   presets: [
-    { name: 'Classic', params: { a: 0.1, b: 0.9 }, note: 'Inside the Turing region.' },
-    { name: 'Strong spots', params: { a: 0.05, b: 1.2 } },
-    { name: 'Stable', params: { a: 0.4, b: 0.6 }, note: 'Diffusion cannot destabilise this one.' },
-    { name: 'Oscillating', params: { a: 0.05, b: 0.5 }, note: 'Unstable even without diffusion (Hopf).' },
+    {
+      name: 'Classic',
+      params: { a: 0.1, b: 0.9 },
+      expect:
+        'Spots grow straight out of the random noise, with a spacing close to the predicted wavelength in the dispersion panel.',
+      tryThis:
+        'Lower D_v slowly. Below about 0.86 (D_v / D_u ≈ 8.6) the Turing conditions fail; press Reset and no pattern forms.',
+    },
+    {
+      name: 'Near onset',
+      params: { a: 0.1, b: 1.4 },
+      expect:
+        'Just inside the Turing region: the unstable band is narrow, so the pattern takes several times longer to appear.',
+      tryThis: 'Raise b to 1.6, past the edge of the Turing region, and press Reset: the noise just fades away.',
+    },
+    {
+      name: 'Stable',
+      params: { a: 0.4, b: 0.6 },
+      expect: 'No pattern: the noise fades, because diffusion cannot destabilise this steady state.',
+      tryThis: 'Check which Turing condition fails, then push D_v to its maximum. It still is not enough.',
+    },
+    {
+      name: 'Hopf',
+      params: { a: 0.05, b: 0.5 },
+      expect:
+        'tr J > 0, so the uniform state is unstable even without diffusion. But the Turing modes grow faster, so after a brief wobble a still pattern locks in.',
+      tryThis:
+        'Set D_v equal to D_u (0.1) and press Reset. With no Turing modes left, the whole field fires in periodic bursts.',
+    },
   ],
   map: { x: 'a', y: 'b' },
   glslReaction: /* glsl */ `

@@ -30,12 +30,13 @@
     const t = live.turing;
     if (!t) return [];
     const { Du, Dv } = settings;
+    const [a, b] = live.model.species;
     return [
       { tex: String.raw`\operatorname{tr} J < 0`, value: n(t.trace), ok: t.conditions.traceNegative },
       { tex: String.raw`\det J > 0`, value: n(t.det), ok: t.conditions.detPositive },
-      { tex: String.raw`h = D_v J_{11} + D_u J_{22} > 0`, value: n(t.h), ok: t.conditions.hPositive },
+      { tex: String.raw`\beta = D_${b} J_{11} + D_${a} J_{22} > 0`, value: n(t.h), ok: t.conditions.hPositive },
       {
-        tex: String.raw`h^2 > 4 D_u D_v \det J`,
+        tex: String.raw`\beta^2 > 4 D_${a} D_${b} \det J`,
         value: `${n(t.h * t.h)} vs ${n(4 * Du * Dv * t.det)}`,
         ok: t.conditions.discriminantPositive,
       },
@@ -58,7 +59,7 @@
     {@const [us, vs] = live.steadyState}
     {@const verdict = VERDICTS[live.turing.regime]}
     <p class="label">Uniform steady state and its Jacobian</p>
-    <Katex tex={String.raw`(u^*, v^*) = (${n(us)},\ ${n(vs)})`} display />
+    <Katex tex={String.raw`(${live.model.species[0]}^*, ${live.model.species[1]}^*) = (${n(us)},\ ${n(vs)})`} display />
     <Katex tex={jacobianTex} display />
 
     <p class="label">Turing conditions</p>

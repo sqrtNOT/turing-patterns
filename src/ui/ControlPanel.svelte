@@ -1,7 +1,7 @@
 <script lang="ts">
   import { COLORMAP_IDS, colormapCss } from '../gpu/colormaps';
   import { live } from '../live.svelte';
-  import { COMMON_PARAMS, MODELS } from '../models';
+  import { COMMON_PARAMS, MODELS, type Preset } from '../models';
   import { GRID_SIZES } from '../settings';
   import { applyPreset, restoreDefaults, selectModel, settings } from '../state.svelte';
   import Panel from './Panel.svelte';
@@ -17,6 +17,28 @@
       : null,
   );
   const ratio = $derived(settings.Du > 0 ? settings.Dv / settings.Du : Infinity);
+  const species = $derived(live.model.species);
+
+  const matches = (preset: Preset) =>
+    !settings.sweep && Object.entries(preset.params).every(([k, v]) => Math.abs(settings.params[k] - v) < 1e-9);
+
+  /**
+   * The preset whose guide is shown: the one last clicked, kept while the user
+   * follows its "try this" and moves sliders; else whichever preset matches.
+   */
+  let chosen: string | null = $state(null);
+  $effect(() => {
+    void settings.modelId;
+    chosen = null;
+  });
+  const shown = $derived(
+    live.model.presets.find((p) => p.name === chosen) ?? live.model.presets.find(matches) ?? null,
+  );
+
+  function choose(preset: Preset) {
+    applyPreset(preset);
+    chosen = preset.name;
+  }
 </script>
 
 <Panel title="Model">
@@ -32,13 +54,24 @@
   <p class="summary">{live.model.summary}</p>
   <div class="chips" role="group" aria-label="Presets">
     {#each live.model.presets as preset (preset.name)}
-      {@const active =
-        !settings.sweep && Object.entries(preset.params).every(([k, v]) => Math.abs(settings.params[k] - v) < 1e-9)}
-      <button class="chip" class:active aria-pressed={active} title={preset.note} onclick={() => applyPreset(preset)}>
+      {@const active = matches(preset)}
+      <button class="chip" class:active aria-pressed={active} onclick={() => choose(preset)}>
         {preset.name}
       </button>
     {/each}
   </div>
+  {#if shown}
+    <div class="guide" aria-live="polite">
+      <p class="guide-title">
+        {shown.name}
+        {#if !matches(shown)}<span class="tag">modified</span>{/if}
+      </p>
+      <p><span class="guide-label">What to expect</span>{shown.expect}</p>
+      <p><span class="guide-label">Try this</span>{shown.tryThis}</p>
+    </div>
+  {:else}
+    <p class="summary">Pick a preset to see what to look for and an experiment to try.</p>
+  {/if}
 </Panel>
 
 <ParameterMap />
@@ -59,10 +92,11 @@
 </Panel>
 
 <Panel title="Diffusion and time">
-  <Slider {...Du} bind:value={settings.Du} />
-  <Slider {...Dv} bind:value={settings.Dv} />
+  <Slider {...Du} label="Diffusion of {species[0]}" tex="D_{species[0]}" bind:value={settings.Du} />
+  <Slider {...Dv} label="Diffusion of {species[1]}" tex="D_{species[1]}" bind:value={settings.Dv} />
   <p class="ratio">
-    D<sub>v</sub> / D<sub>u</sub> = <span>{Number.isFinite(ratio) ? ratio.toFixed(2) : '∞'}</span>
+    D<sub>{species[1]}</sub> / D<sub>{species[0]}</sub> =
+    <span>{Number.isFinite(ratio) ? ratio.toFixed(2) : '∞'}</span>
   </p>
   <Slider {...dt} warning={dtWarning} bind:value={settings.dt} />
   <Slider {...stepsPerFrame} bind:value={settings.stepsPerFrame} />
@@ -107,8 +141,8 @@
     <Segmented
       label="Displayed chemical"
       options={[
-        { value: 0, label: 'u' },
-        { value: 1, label: 'v' },
+        { value: 0, label: species[0] },
+        { value: 1, label: species[1] },
       ]}
       bind:value={settings.channel}
     />
@@ -157,6 +191,42 @@
     padding: 4px 10px;
     font-size: 0.75rem;
     border-radius: 999px;
+  }
+  .guide {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--surface-2);
+    border-left: 3px solid var(--accent);
+    font-size: 0.8rem;
+    line-height: 1.5;
+  }
+  .guide p {
+    margin: 0;
+    color: #c4c9d4;
+  }
+  .guide p + p {
+    margin-top: 6px;
+  }
+  .guide-title {
+    font-weight: 600;
+    color: var(--text) !important;
+  }
+  .guide-label {
+    display: block;
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .tag {
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    font-size: 0.65rem;
+    font-weight: 400;
+    color: var(--muted);
   }
   .chip.active {
     border-color: var(--accent);

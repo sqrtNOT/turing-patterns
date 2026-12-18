@@ -1,3 +1,4 @@
+import { giererMeinhardt } from './giererMeinhardt';
 import { grayScott } from './grayScott';
 import { schnakenberg } from './schnakenberg';
 import type { ParamSpec, ReactionModel } from './types';
@@ -5,7 +6,7 @@ import type { ParamSpec, ReactionModel } from './types';
 export type { Mat2, ParamSpec, Preset, ReactionModel, Vec2 } from './types';
 
 /** Every model the app knows about. Adding one here is all it takes to ship it. */
-export const MODELS: readonly ReactionModel[] = [grayScott, schnakenberg];
+export const MODELS: readonly ReactionModel[] = [grayScott, schnakenberg, giererMeinhardt];
 
 export function getModel(id: string): ReactionModel {
   return MODELS.find((m) => m.id === id) ?? MODELS[0];

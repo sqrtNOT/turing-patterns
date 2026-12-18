@@ -18,7 +18,10 @@ export interface ParamSpec {
 export interface Preset {
   readonly name: string;
   readonly params: Readonly<Record<string, number>>;
-  readonly note?: string;
+  /** What the simulation should do with these params. */
+  readonly expect: string;
+  /** A hands-on experiment to run from this preset. */
+  readonly tryThis: string;
 }
 
 export interface ModelDefaults {
@@ -43,6 +46,8 @@ export interface ModelDefaults {
 export interface ReactionModel {
   readonly id: string;
   readonly name: string;
+  /** Names of the two chemicals, e.g. ['u', 'v'] or ['a', 'h']. */
+  readonly species: readonly [string, string];
   readonly summary: string;
   /** LaTeX, one equation per species. */
   readonly equations: readonly [string, string];

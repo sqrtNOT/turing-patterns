@@ -9,6 +9,9 @@ Tune the chemistry in real time, paint with the cursor, and watch linear stabili
 ## Features
 
 - **Real-time simulation** of two-species reaction–diffusion on a 128²–1024² grid, in raw WebGL2.
+- **Three models:** Gray–Scott, Schnakenberg and Gierer–Meinhardt (with saturation), each with
+  presets that say what to expect and suggest an experiment to try. The claims those notes make are
+  unit-tested against the linear theory.
 - **Every parameter is live.** Sliders feed shader uniforms directly, so changes apply mid-simulation.
 - **Paint and erase** chemical with the mouse or touch.
 - **Parameter map** coloured by linear stability regime (Turing, stable, oscillatory, saddle), with
@@ -89,7 +92,7 @@ The page explains each step; see `src/content/Explainer.svelte`.
 
 - [ ] Turn each explainer section into a small embedded simulation that isolates one idea
       (diffusion alone, reaction alone, activator–inhibitor, …).
-- [ ] More models: Gierer–Meinhardt, FitzHugh–Nagumo, Brusselator.
+- [ ] More models: FitzHugh–Nagumo, Brusselator.
 - [ ] Overlay the measured FFT spectrum on the dispersion plot.
 - [ ] WebGPU compute backend behind the same `Simulator` interface.
 - [ ] Headless browser test (Playwright) running the GPU self-test in CI.

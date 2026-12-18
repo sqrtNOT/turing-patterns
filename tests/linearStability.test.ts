@@ -6,7 +6,7 @@ import {
   growthRate,
 } from '../src/analysis/linearStability';
 import { checkerboardGain, explicitEulerDtLimit } from '../src/analysis/numerics';
-import { getModel, MODELS, packParams } from '../src/models';
+import { COMMON_PARAMS, getModel, MODELS, packParams } from '../src/models';
 import type { Mat2 } from '../src/models';
 
 describe('eigenvalues', () => {
@@ -104,17 +104,42 @@ describe('models', () => {
     });
   }
 
-  it('classifies the Schnakenberg presets as described', () => {
-    const model = getModel('schnakenberg');
-    const regimeOf = (name: string) => {
-      const preset = model.presets.find((x) => x.name === name)!;
-      const p = packParams(model, { ...model.defaults.params, ...preset.params });
-      return analyzeTuring(model.jacobian(model.steadyState(p)!, p), model.defaults.Du, model.defaults.Dv).regime;
-    };
-    expect(regimeOf('Classic')).toBe('turing');
-    expect(regimeOf('Strong spots')).toBe('turing');
-    expect(regimeOf('Stable')).toBe('stable');
-    expect(regimeOf('Oscillating')).toBe('oscillatory');
+  /** Linear regime of a preset, optionally with overrides, at the model's default diffusion. */
+  const regimeOf = (modelId: string, name: string, overrides: Record<string, number> = {}) => {
+    const model = getModel(modelId);
+    const preset = model.presets.find((x) => x.name === name)!;
+    const { Du, Dv, ...rest } = { Du: model.defaults.Du, Dv: model.defaults.Dv, ...overrides };
+    const p = packParams(model, { ...model.defaults.params, ...preset.params, ...rest });
+    return analyzeTuring(model.jacobian(model.steadyState(p)!, p), Du, Dv).regime;
+  };
+
+  // These pin down the claims made in the presets' "what to expect" and "try this" notes.
+  it('backs up the Schnakenberg preset notes', () => {
+    expect(regimeOf('schnakenberg', 'Classic')).toBe('turing');
+    expect(regimeOf('schnakenberg', 'Classic', { Dv: 0.9 })).toBe('turing');
+    expect(regimeOf('schnakenberg', 'Classic', { Dv: 0.85 })).toBe('stable');
+    expect(regimeOf('schnakenberg', 'Near onset')).toBe('turing');
+    expect(regimeOf('schnakenberg', 'Near onset', { b: 1.6 })).toBe('stable');
+    expect(regimeOf('schnakenberg', 'Stable')).toBe('stable');
+    expect(regimeOf('schnakenberg', 'Stable', { Dv: COMMON_PARAMS.Dv.max })).toBe('stable');
+    expect(regimeOf('schnakenberg', 'Hopf')).toBe('oscillatory');
+    expect(regimeOf('schnakenberg', 'Hopf', { Dv: 0.1 })).toBe('oscillatory');
+  });
+
+  it('backs up the Gierer–Meinhardt preset notes', () => {
+    expect(regimeOf('gierer-meinhardt', 'Spots')).toBe('turing');
+    expect(regimeOf('gierer-meinhardt', 'Dashes')).toBe('turing');
+    expect(regimeOf('gierer-meinhardt', 'Stripes')).toBe('turing');
+    expect(regimeOf('gierer-meinhardt', 'Stable')).toBe('stable');
+  });
+
+  it('gives every preset guidance', () => {
+    for (const model of MODELS) {
+      for (const preset of model.presets) {
+        expect(preset.expect.length).toBeGreaterThan(20);
+        expect(preset.tryThis.length).toBeGreaterThan(20);
+      }
+    }
   });
 
   it('picks the non-saddle Gray–Scott steady state', () => {
