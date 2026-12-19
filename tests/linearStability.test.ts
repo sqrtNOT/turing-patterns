@@ -101,6 +101,15 @@ describe('models', () => {
         const { Du, Dv, dt } = model.defaults;
         expect(dt).toBeLessThan(explicitEulerDtLimit('5pt', Math.max(Du, Dv)));
       });
+
+      it('has 3D defaults within the slider ranges and the 7-point stability limit', () => {
+        const { params, Du, Dv, dt } = model.volumeDefaults;
+        for (const spec of model.params) {
+          expect(params[spec.key]).toBeGreaterThanOrEqual(spec.min);
+          expect(params[spec.key]).toBeLessThanOrEqual(spec.max);
+        }
+        expect(dt).toBeLessThan(explicitEulerDtLimit('7pt', Math.max(Du, Dv)));
+      });
     });
   }
 
@@ -152,15 +161,28 @@ describe('models', () => {
 });
 
 describe('explicitEulerDtLimit', () => {
-  it('reduces to dx²/(4D) for the 5-point stencil', () => {
+  it('reduces to dx²/(4D) for the 5-point stencil and dx²/(6D) in 3D', () => {
     expect(explicitEulerDtLimit('5pt', 0.5)).toBeCloseTo(0.5, 12);
     expect(explicitEulerDtLimit('9pt', 0.5)).toBeCloseTo(0.75, 12);
+    expect(explicitEulerDtLimit('7pt', 0.5)).toBeCloseTo(1 / 3, 12);
+  });
+});
+
+describe('3D defaults', () => {
+  it('keep the noise-driven models Turing-unstable', () => {
+    for (const id of ['schnakenberg', 'gierer-meinhardt']) {
+      const model = getModel(id);
+      const { params, Du, Dv } = model.volumeDefaults;
+      const p = packParams(model, params);
+      const J = model.jacobian(model.steadyState(p)!, p);
+      expect(analyzeTuring(J, Du, Dv).regime).toBe('turing');
+    }
   });
 });
 
 describe('checkerboardGain', () => {
   it('crosses -1 exactly at the stability limit', () => {
-    for (const stencil of ['5pt', '9pt'] as const) {
+    for (const stencil of ['5pt', '9pt', '7pt'] as const) {
       const limit = explicitEulerDtLimit(stencil, 0.3);
       expect(checkerboardGain(stencil, 0.3, limit)).toBeCloseTo(-1, 12);
       expect(Math.abs(checkerboardGain(stencil, 0.3, 0.9 * limit))).toBeLessThan(1);

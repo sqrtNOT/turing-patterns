@@ -53,6 +53,12 @@ export interface ReactionModel {
   readonly equations: readonly [string, string];
   readonly params: readonly ParamSpec[];
   readonly defaults: ModelDefaults;
+  /**
+   * Defaults inside 3D shapes. Diffusion is lower than in 2D so the pattern's
+   * wavelength is short compared with an animal's body, and Δt respects the
+   * 3D stability limit Δt < 1/(6D).
+   */
+  readonly volumeDefaults: ModelDefaults;
   readonly presets: readonly Preset[];
   /** The two params spanning the parameter map and the spatial sweep (x, y). */
   readonly map: { readonly x: string; readonly y: string };

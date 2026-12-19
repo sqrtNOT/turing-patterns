@@ -5,7 +5,8 @@
  */
 import type { RadialSpectrum } from './analysis/fft';
 import { getModel, type Preset } from './models';
-import { decodeSettings, defaultSettings, type Settings } from './settings';
+import { decodeSettings, defaultSettings, type Dimension, type Settings } from './settings';
+import type { Triangles } from './sim/mesh';
 
 export const settings: Settings = $state(decodeSettings(location.hash) ?? defaultSettings());
 
@@ -27,12 +28,42 @@ export const runtime = $state({
   probe: null as { x: number; y: number } | null,
   /** Set when the integration diverged; the simulation is paused at its onset. */
   blowup: null as { step: number; dt: number } | null,
+  /** Fraction of the 3D grid inside the current shape. */
+  domainFill: null as number | null,
 });
 
-export function selectModel(id: string): void {
-  const { gridSize, colormap, stencil, boundary, brushRadius } = settings;
-  Object.assign(settings, defaultSettings(getModel(id)), { gridSize, colormap, stencil, boundary, brushRadius });
+/** A mesh the user uploaded. It never leaves the browser. */
+export interface UploadedMesh {
+  readonly name: string;
+  readonly triangles: Triangles;
+}
+
+/** The uploaded mesh, if any; kept out of `settings` because it can't go in a URL. */
+export const uploads = $state({ mesh: null as UploadedMesh | null });
+
+/** Switches model or dimension, resetting the model's settings but keeping view preferences. */
+function switchTo(id: string, dimension: Dimension): void {
+  const { gridSize, colormap, stencil, boundary, brushRadius, shape, volumeSize, cut } = settings;
+  Object.assign(settings, defaultSettings(getModel(id), dimension), {
+    gridSize,
+    colormap,
+    stencil,
+    boundary,
+    brushRadius,
+    shape,
+    volumeSize,
+    cut,
+  });
   resetSimulation();
+}
+
+export function selectModel(id: string): void {
+  switchTo(id, settings.dimension);
+}
+
+/** 2D and 3D need different diffusion and time steps, so this applies the model's defaults for the new space. */
+export function selectDimension(dimension: Dimension): void {
+  if (dimension !== settings.dimension) switchTo(settings.modelId, dimension);
 }
 
 export function applyPreset(preset: Preset): void {

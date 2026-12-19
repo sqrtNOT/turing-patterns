@@ -60,6 +60,7 @@ export const schnakenberg: ReactionModel = {
     },
   ],
   defaults: { params: { a: 0.1, b: 0.9, gamma: 0.06 }, Du: 0.1, Dv: 2, dt: 0.1, stepsPerFrame: 40 },
+  volumeDefaults: { params: { a: 0.1, b: 0.9, gamma: 0.06 }, Du: 0.05, Dv: 1, dt: 0.1, stepsPerFrame: 64 },
   presets: [
     {
       name: 'Classic',

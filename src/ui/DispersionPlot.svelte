@@ -83,7 +83,13 @@
       <div>
         <dt><span class="swatch measured-swatch"></span>Measured (FFT)</dt>
         <dd>
-          {settings.sweep ? 'off during sweep' : runtime.measuredK ? `${wavelength(runtime.measuredK).toFixed(1)} cells` : '—'}
+          {#if settings.dimension === '3d'}
+            2D only
+          {:else if settings.sweep}
+            off during sweep
+          {:else}
+            {runtime.measuredK ? `${wavelength(runtime.measuredK).toFixed(1)} cells` : '—'}
+          {/if}
         </dd>
       </div>
     </dl>

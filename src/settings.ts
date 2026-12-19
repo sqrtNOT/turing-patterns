@@ -6,11 +6,19 @@
 import type { Boundary, Stencil } from './analysis/numerics';
 import { COMMON_PARAMS, getModel, MODELS, paramSpec, type ParamSpec, type ReactionModel } from './models';
 import { COLORMAP_IDS, type ColormapId } from './gpu/colormaps';
+import { BUILTIN_SHAPES, type ShapeId } from './sim/shapes';
 
 export const GRID_SIZES = [128, 256, 512, 1024] as const;
 export type GridSize = (typeof GRID_SIZES)[number];
 
+/** Voxels per axis in 3D. 128³ is two million voxels, still real-time on most GPUs. */
+export const VOLUME_SIZES = [64, 96, 128] as const;
+export type VolumeSize = (typeof VOLUME_SIZES)[number];
+
+export type Dimension = '2d' | '3d';
+
 export interface Settings {
+  dimension: Dimension;
   modelId: string;
   params: Record<string, number>;
   Du: number;
@@ -24,6 +32,11 @@ export interface Settings {
   sweep: boolean;
   /** Region of the parameter map swept across the domain: [x min, x max, y min, y max]. */
   sweepRange: [number, number, number, number];
+  /** 3D domain: a built-in shape or the uploaded mesh. */
+  shape: ShapeId;
+  volumeSize: VolumeSize;
+  /** Cut plane position, 0 (everything cut away) to 1 (no cut). */
+  cut: number;
   channel: 0 | 1;
   colormap: ColormapId;
   brushRadius: number;
@@ -36,19 +49,28 @@ export function fullSweepRange(model: ReactionModel): [number, number, number, n
   return [x.min, x.max, y.min, y.max];
 }
 
-export function defaultSettings(model: ReactionModel = MODELS[0]): Settings {
+/** A model's defaults for 2D or for 3D. */
+export const modelDefaults = (model: ReactionModel, dimension: Dimension) =>
+  dimension === '3d' ? model.volumeDefaults : model.defaults;
+
+export function defaultSettings(model: ReactionModel = MODELS[0], dimension: Dimension = '2d'): Settings {
+  const defaults = modelDefaults(model, dimension);
   return {
+    dimension,
     modelId: model.id,
-    params: { ...model.defaults.params },
-    Du: model.defaults.Du,
-    Dv: model.defaults.Dv,
-    dt: model.defaults.dt,
-    stepsPerFrame: model.defaults.stepsPerFrame,
+    params: { ...defaults.params },
+    Du: defaults.Du,
+    Dv: defaults.Dv,
+    dt: defaults.dt,
+    stepsPerFrame: defaults.stepsPerFrame,
     stencil: '9pt',
     boundary: 'periodic',
     gridSize: 256,
     sweep: false,
     sweepRange: fullSweepRange(model),
+    shape: 'cat',
+    volumeSize: 128,
+    cut: 1,
     channel: model.display.channel,
     colormap: 'viridis',
     brushRadius: 6,
@@ -61,12 +83,18 @@ const NUMERIC_KEYS = ['Du', 'Dv', 'dt', 'stepsPerFrame'] as const;
 export function encodeSettings(s: Settings): string {
   const q = new URLSearchParams();
   q.set('model', s.modelId);
+  if (s.dimension === '3d') {
+    q.set('dim', '3d');
+    q.set('shape', s.shape);
+    q.set('vol', String(s.volumeSize));
+    q.set('cut', String(s.cut));
+  }
   for (const [key, value] of Object.entries(s.params)) q.set(key, String(value));
   for (const key of NUMERIC_KEYS) q.set(key, String(s[key]));
   q.set('stencil', s.stencil);
   q.set('boundary', s.boundary);
   q.set('grid', String(s.gridSize));
-  if (s.sweep) {
+  if (s.sweep && s.dimension === '2d') {
     q.set('sweep', '1');
     q.set('range', s.sweepRange.join(','));
   }
@@ -86,7 +114,7 @@ export function decodeSettings(hash: string): Settings | null {
   if (!modelId || !MODELS.some((m) => m.id === modelId)) return null;
 
   const model = getModel(modelId);
-  const s = defaultSettings(model);
+  const s = defaultSettings(model, q.get('dim') === '3d' ? '3d' : '2d');
   const num = (key: string) => {
     const raw = q.get(key);
     const x = raw === null ? NaN : Number(raw);
@@ -111,7 +139,15 @@ export function decodeSettings(hash: string): Settings | null {
   const grid = num('grid');
   const size = GRID_SIZES.find((g) => g === grid);
   if (size) s.gridSize = size;
-  s.sweep = q.get('sweep') === '1';
+  s.sweep = s.dimension === '2d' && q.get('sweep') === '1';
+  // An uploaded mesh stays on the device that loaded it, so a shared link can
+  // only name a built-in shape.
+  const shape = BUILTIN_SHAPES.find((b) => b === q.get('shape'));
+  if (shape) s.shape = shape;
+  const vol = VOLUME_SIZES.find((v) => v === num('vol'));
+  if (vol) s.volumeSize = vol;
+  const cut = num('cut');
+  if (cut !== null) s.cut = clamp(cut, 0, 1);
   const range = q.get('range')?.split(',').map(Number);
   if (range?.length === 4 && range.every(Number.isFinite)) {
     const fit = (a: number, b: number, spec: ParamSpec): [number, number] => {

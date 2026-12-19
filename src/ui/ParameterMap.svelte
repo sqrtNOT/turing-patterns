@@ -165,15 +165,17 @@
       {#if settings.sweep && !isFullRange}
         <button class="small" onclick={() => (settings.sweepRange = fullSweepRange(live.model))}>Full map</button>
       {/if}
-      <button
-        class="small"
-        class:on={settings.sweep}
-        aria-pressed={settings.sweep}
-        onclick={toggleSweep}
-        title="Vary both map parameters across the simulation, so a whole region of the map runs at once"
-      >
-        {settings.sweep ? 'Sweeping' : 'Sweep'}
-      </button>
+      {#if settings.dimension === '2d'}
+        <button
+          class="small"
+          class:on={settings.sweep}
+          aria-pressed={settings.sweep}
+          onclick={toggleSweep}
+          title="Vary both map parameters across the simulation, so a whole region of the map runs at once"
+        >
+          {settings.sweep ? 'Sweeping' : 'Sweep'}
+        </button>
+      {/if}
     </div>
   {/snippet}
 

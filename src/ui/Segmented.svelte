@@ -1,7 +1,7 @@
 <script lang="ts" generics="T extends string | number">
   interface Props {
     label: string;
-    options: readonly { value: T; label: string; title?: string }[];
+    options: readonly { value: T; label: string; title?: string; disabled?: boolean }[];
     value: T;
     onchange?: (value: T) => void;
   }
@@ -21,6 +21,7 @@
       aria-checked={value === option.value}
       class:active={value === option.value}
       title={option.title}
+      disabled={option.disabled}
       onclick={() => select(option.value)}
     >
       {option.label}

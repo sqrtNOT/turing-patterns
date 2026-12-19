@@ -9,6 +9,9 @@
   import SimCanvas from './ui/SimCanvas.svelte';
   import Toolbar from './ui/Toolbar.svelte';
 
+  // The 3D view, and the cat mesh it bundles, load the first time they're needed.
+  const loadVolumeCanvas = () => import('./ui/VolumeCanvas.svelte');
+
   // Mirror the settings into the URL so every configuration is a shareable link.
   $effect(() => {
     const hash = `#${encodeSettings($state.snapshot(settings))}`;
@@ -57,11 +60,21 @@
       <Toolbar />
       <div class="stage-body">
         <div class="viewer">
-          <SimCanvas />
-          <p class="hint">
-            Drag to add chemical · right-drag or <kbd>Shift</kbd> to erase · <kbd>Space</kbd> play/pause ·
-            <kbd>R</kbd> reset · <kbd>.</kbd> step
-          </p>
+          {#if settings.dimension === '3d'}
+            {#await loadVolumeCanvas() then { default: VolumeCanvas }}
+              <VolumeCanvas />
+            {/await}
+            <p class="hint">
+              Drag to rotate · scroll to zoom · <kbd>Shift</kbd>-drag to add chemical · <kbd>Alt</kbd>- or right-drag
+              to erase · double-click to reset the view · <kbd>Space</kbd> play/pause · <kbd>R</kbd> reset
+            </p>
+          {:else}
+            <SimCanvas />
+            <p class="hint">
+              Drag to add chemical · right-drag or <kbd>Shift</kbd> to erase · <kbd>Space</kbd> play/pause ·
+              <kbd>R</kbd> reset · <kbd>.</kbd> step
+            </p>
+          {/if}
         </div>
         <div class="analysis">
           <DispersionPlot />

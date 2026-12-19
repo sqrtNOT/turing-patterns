@@ -1,55 +1,22 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { dominantWavenumber, radialPowerSpectrum } from '../analysis/fft';
-  import { Simulator, type RenderOptions, type StepUniforms } from '../gpu/Simulator';
+  import { Simulator, type StepUniforms } from '../gpu/Simulator';
   import { getModel, packParams, paramIndex, paramSpec } from '../models';
   import { createInitialState } from '../sim/initialState';
   import { runtime, settings } from '../state.svelte';
-  import BlowupNotice from './BlowupNotice.svelte';
+  import CanvasFrame, { fitCanvas } from './CanvasFrame.svelte';
+  import { SimulationLoop } from './simulationLoop';
 
   /** Frames between FFT measurements of the running pattern. */
   const ANALYSIS_INTERVAL = 30;
   /** Side of the region read back for the FFT (power of two). */
   const ANALYSIS_SIZE = 256;
-  /** Values this large (or NaN) mean the integration has unambiguously diverged. */
-  const DIVERGED = 1e3;
-  /** Most single steps replayed while looking for the onset of a blow-up. */
-  const MAX_REPLAY = 4000;
 
   let canvas: HTMLCanvasElement;
   let sim: Simulator | null = $state.raw(null);
+  let loop: SimulationLoop<StepUniforms> | null = $state.raw(null);
   let seed = 1;
-  /** Step count at the last checkpoint (the last frame that looked healthy). */
-  let checkpointSteps = 0;
-
-  /**
-   * Values beyond twice the colour range are off the scale: a physical pattern
-   * never gets there, so it marks the onset of a numerical blow-up.
-   */
-  function onsetThreshold(): number {
-    const [u, v] = getModel(settings.modelId).display.ranges;
-    return 2 * Math.max(...u.map(Math.abs), ...v.map(Math.abs));
-  }
-
-  /**
-   * Called once the state has diverged. Rewinds to the last healthy frame and
-   * replays single steps until values first leave the physical range, then
-   * pauses there, so what's on screen is the instability as it starts (a
-   * growing checkerboard) rather than a field of NaNs.
-   */
-  function catchBlowup(s: Simulator, u: StepUniforms) {
-    const onset = onsetThreshold();
-    s.restoreCheckpoint();
-    runtime.steps = checkpointSteps;
-    for (let i = 0; i < MAX_REPLAY; i++) {
-      s.step(1, u);
-      runtime.steps++;
-      const h = s.checkHealth();
-      if (!h || !h.finite || h.maxAbs > onset) break;
-    }
-    runtime.running = false;
-    runtime.blowup = { step: runtime.steps, dt: settings.dt };
-  }
 
   function stepUniforms(): StepUniforms {
     const model = getModel(settings.modelId);
@@ -72,17 +39,6 @@
     };
   }
 
-  function renderOptions(): RenderOptions {
-    const model = getModel(settings.modelId);
-    return {
-      channel: settings.channel,
-      range: model.display.ranges[settings.channel],
-      colormap: settings.colormap,
-      // Interpolation would blur a cell-scale checkerboard into a flat colour.
-      pixelated: runtime.blowup !== null,
-    };
-  }
-
   function measure(s: Simulator) {
     if (settings.sweep) return;
     const n = Math.min(ANALYSIS_SIZE, s.gridSize);
@@ -93,24 +49,30 @@
     runtime.measuredK = dominantWavenumber(spectrum);
   }
 
-  function snapshot() {
-    canvas.toBlob((blob) => {
-      if (!blob) return;
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `turing-${settings.modelId}-${runtime.steps}.png`;
-      a.click();
-      URL.revokeObjectURL(a.href);
-    });
-  }
-
   // Create the GPU simulator once the canvas exists.
   $effect(() => {
     try {
       const instance = new Simulator(canvas);
       sim = instance;
+      loop = new SimulationLoop({
+        engine: instance,
+        canvas,
+        uniforms: stepUniforms,
+        render: () =>
+          instance.render({
+            channel: settings.channel,
+            range: getModel(settings.modelId).display.ranges[settings.channel],
+            colormap: settings.colormap,
+            // Interpolation would blur a cell-scale checkerboard into a flat colour.
+            pixelated: runtime.blowup !== null,
+          }),
+        analyse: (frame, singleStep) => {
+          if (frame % ANALYSIS_INTERVAL === 0 || singleStep) measure(instance);
+        },
+      });
       return () => {
         sim = null;
+        loop = null;
         instance.dispose();
       };
     } catch (e) {
@@ -127,81 +89,24 @@
   // Fresh initial condition on model, grid size, sweep mode or explicit reset.
   $effect(() => {
     const s = sim;
+    const l = loop;
     const model = getModel(settings.modelId);
     const n = settings.gridSize;
     // A new sweep region restarts from fresh seeds, like toggling the sweep.
     if (settings.sweep) void [...settings.sweepRange];
     void runtime.resetCount;
-    if (!s) return;
+    if (!s || !l) return;
     untrack(() => {
       s.load(createInitialState(model, settings.params, n, seed++), n);
-      s.saveCheckpoint();
-      checkpointSteps = 0;
-      runtime.blowup = null;
-      runtime.steps = 0;
-      runtime.measuredK = null;
-      runtime.spectrum = null;
+      l.restarted();
     });
   });
 
-  // Keep the drawing buffer matched to the element's size on screen.
-  $effect(() => {
-    const observer = new ResizeObserver(([entry]) => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const box = entry.contentBoxSize[0];
-      canvas.width = Math.round(box.inlineSize * dpr);
-      canvas.height = Math.round(box.blockSize * dpr);
-    });
-    observer.observe(canvas);
-    return () => observer.disconnect();
-  });
+  $effect(() => fitCanvas(canvas));
 
-  // The animation loop. Settings are read each frame, so slider changes apply live.
   $effect(() => {
-    const s = sim;
-    if (!s) return;
-    let raf = 0;
-    let frame = 0;
-    let fpsFrames = 0;
-    let fpsSince = performance.now();
-    let handledSteps = untrack(() => runtime.stepRequests);
-    let handledSnapshots = untrack(() => runtime.snapshotRequests);
-
-    const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
-      const singleStep = runtime.stepRequests !== handledSteps;
-      handledSteps = runtime.stepRequests;
-      if (runtime.running && runtime.blowup) runtime.blowup = null; // resumed after a blow-up
-      if (runtime.running || singleStep) {
-        const n = runtime.running ? settings.stepsPerFrame : 1;
-        const u = stepUniforms();
-        s.step(n, u);
-        runtime.steps += n;
-        const health = s.checkHealth();
-        if (health && (!health.finite || health.maxAbs > DIVERGED)) {
-          catchBlowup(s, u);
-        } else {
-          if (health && health.maxAbs <= onsetThreshold()) {
-            s.saveCheckpoint();
-            checkpointSteps = runtime.steps;
-          }
-          if (++frame % ANALYSIS_INTERVAL === 0 || singleStep) measure(s);
-        }
-      }
-      s.render(renderOptions());
-      if (runtime.snapshotRequests !== handledSnapshots) {
-        handledSnapshots = runtime.snapshotRequests;
-        snapshot(); // same task as render, so the drawing buffer is still intact
-      }
-      fpsFrames++;
-      if (now - fpsSince > 500) {
-        runtime.fps = Math.round((1000 * fpsFrames) / (now - fpsSince));
-        fpsFrames = 0;
-        fpsSince = now;
-      }
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    const l = loop;
+    if (l) return untrack(() => l.start());
   });
 
   // ── Painting ────────────────────────────────────────────────────────────────
@@ -248,6 +153,11 @@
     updateProbe(e);
   }
 
+  function onpointerup() {
+    painting = false;
+    last = null;
+  }
+
   // ── Sweep probe: which parameters sit under the pointer ─────────────────────
   let hover: { left: number; top: number; flip: boolean } | null = $state(null);
 
@@ -279,14 +189,9 @@
     };
     return [fmt(model.map.x, x0 + probe.x * (x1 - x0)), fmt(model.map.y, y0 + probe.y * (y1 - y0))];
   });
-
-  function onpointerup() {
-    painting = false;
-    last = null;
-  }
 </script>
 
-<div class="frame">
+<CanvasFrame>
   <canvas
     bind:this={canvas}
     aria-label="Reaction–diffusion simulation. Drag to add chemical; right-drag or shift-drag to erase."
@@ -302,34 +207,11 @@
       {#each probeLabel as line (line)}<span>{line}</span>{/each}
     </div>
   {/if}
-  {#if runtime.blowup}
-    <BlowupNotice />
-  {/if}
-  {#if runtime.error}
-    <div class="error" role="alert">
-      <strong>The simulation could not start.</strong>
-      <p>{runtime.error}</p>
-      <p>Try a recent version of Chrome, Edge, Firefox or Safari with hardware acceleration enabled.</p>
-    </div>
-  {/if}
-</div>
+</CanvasFrame>
 
 <style>
-  .frame {
-    position: relative;
-    aspect-ratio: 1;
-    width: 100%;
-    border-radius: var(--radius);
-    overflow: hidden;
-    background: var(--surface);
-    border: 1px solid var(--border);
-  }
   canvas {
-    display: block;
-    width: 100%;
-    height: 100%;
     cursor: crosshair;
-    touch-action: none;
   }
   .probe {
     position: absolute;
@@ -347,21 +229,5 @@
   }
   .probe.flip {
     transform: translate(calc(-100% - 14px), -50%);
-  }
-  .error {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-content: center;
-    gap: 4px;
-    padding: 24px;
-    text-align: center;
-    color: var(--muted);
-  }
-  .error strong {
-    color: var(--text);
-  }
-  .error p {
-    margin: 0;
   }
 </style>

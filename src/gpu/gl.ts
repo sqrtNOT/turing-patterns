@@ -66,6 +66,14 @@ export class Program {
     this.gl.uniform2f(this.loc(name), x, y);
     return this;
   }
+  ivec2(name: string, x: number, y: number): this {
+    this.gl.uniform2i(this.loc(name), x, y);
+    return this;
+  }
+  vec3(name: string, v: ArrayLike<number>): this {
+    this.gl.uniform3f(this.loc(name), v[0], v[1], v[2]);
+    return this;
+  }
   vec4(name: string, v: ArrayLike<number>): this {
     this.gl.uniform4f(this.loc(name), v[0], v[1], v[2], v[3]);
     return this;
@@ -106,14 +114,15 @@ export function chooseFloatFormat(gl: WebGL2RenderingContext): FloatFormat {
 export function createRenderTarget(
   gl: WebGL2RenderingContext,
   format: FloatFormat,
-  size: number,
+  width: number,
+  height: number,
   data: Float32Array | null,
 ): RenderTarget {
   const texture = gl.createTexture();
   const framebuffer = gl.createFramebuffer();
   if (!texture || !framebuffer) throw new GLError('Could not allocate a render target');
   gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texImage2D(gl.TEXTURE_2D, 0, format.internalFormat, size, size, 0, gl.RGBA, gl.FLOAT, data);
+  gl.texImage2D(gl.TEXTURE_2D, 0, format.internalFormat, width, height, 0, gl.RGBA, gl.FLOAT, data);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, format.filter);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, format.filter);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);

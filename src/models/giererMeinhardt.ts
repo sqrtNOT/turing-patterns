@@ -96,6 +96,20 @@ export const giererMeinhardt: ReactionModel = {
   ],
   // D_h / D_a = 100 keeps the instability alive well into the saturated (striped) regime.
   defaults: { params: { rho: 0.012, mu: 2, kappa: 0, sigma: 0.01 }, Du: 0.02, Dv: 2, dt: 0.1, stepsPerFrame: 64 },
+  // Tuned for the cat (src/assets/cat.obj) and checked by measuring the
+  // pattern. λ ≈ 23 voxels with a narrow unstable band (k ∈ [0.15, 0.43]),
+  // so a tube with radius below 1.84 / 0.43 ≈ 4.2 voxels (0.18 λ) has no
+  // unstable mode around it and can only form rings: the cat's tail is about
+  // 4 voxels thick along most of its length. The body, about two wavelengths
+  // thick, forms spots. A trace of saturation makes the rings win reliably
+  // from any random start.
+  volumeDefaults: {
+    params: { rho: 0.012, mu: 2, kappa: 0.01, sigma: 0.01 },
+    Du: 0.048,
+    Dv: 1.44,
+    dt: 0.1,
+    stepsPerFrame: 128,
+  },
   presets: [
     {
       name: 'Spots',

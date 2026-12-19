@@ -65,7 +65,7 @@ export const COMMON_PARAMS = {
     label: 'Steps per frame',
     tex: 'N',
     min: 1,
-    max: 64,
+    max: 128,
     step: 1,
     description: 'Simulation speed: integration steps per rendered frame.',
   },

@@ -16,7 +16,7 @@
       dt: blowup.dt,
       limit,
       diffusionCaused,
-      gain: checkerboardGain(settings.stencil, D, blowup.dt),
+      gain: checkerboardGain(live.stencil, D, blowup.dt),
       safe: Math.max(0.01, safe),
     };
   });

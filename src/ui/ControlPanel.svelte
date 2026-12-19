@@ -8,12 +8,13 @@
   import ParameterMap from './ParameterMap.svelte';
   import Segmented from './Segmented.svelte';
   import Slider from './Slider.svelte';
+  import SpacePanel from './SpacePanel.svelte';
 
   const { Du, Dv, dt, stepsPerFrame } = COMMON_PARAMS;
 
   const dtWarning = $derived(
     settings.dt > live.dtLimit
-      ? `Above the diffusion stability limit Δt < ${live.dtLimit.toFixed(2)} for this stencil. Expect it to blow up.`
+      ? `Above the diffusion stability limit Δt < ${live.dtLimit.toFixed(2)} for the ${live.stencil} stencil. Expect it to blow up.`
       : null,
   );
   const ratio = $derived(settings.Du > 0 ? settings.Dv / settings.Du : Infinity);
@@ -40,6 +41,8 @@
     chosen = preset.name;
   }
 </script>
+
+<SpacePanel />
 
 <Panel title="Model">
   {#snippet actions()}
@@ -102,38 +105,40 @@
   <Slider {...stepsPerFrame} bind:value={settings.stepsPerFrame} />
 </Panel>
 
-<Panel title="Numerics">
-  <div class="field">
-    <span class="field-label">Laplacian stencil</span>
-    <Segmented
-      label="Laplacian stencil"
-      options={[
-        { value: '5pt', label: '5-point', title: 'Cheaper, but square-ish patterns' },
-        { value: '9pt', label: '9-point', title: 'More isotropic' },
-      ]}
-      bind:value={settings.stencil}
-    />
-  </div>
-  <div class="field">
-    <span class="field-label">Boundary</span>
-    <Segmented
-      label="Boundary condition"
-      options={[
-        { value: 'periodic', label: 'Periodic', title: 'Edges wrap around (a torus)' },
-        { value: 'neumann', label: 'No-flux', title: 'Nothing crosses the edges' },
-      ]}
-      bind:value={settings.boundary}
-    />
-  </div>
-  <div class="field">
-    <span class="field-label">Grid</span>
-    <Segmented
-      label="Grid size"
-      options={GRID_SIZES.map((n) => ({ value: n, label: `${n}²` }))}
-      bind:value={settings.gridSize}
-    />
-  </div>
-</Panel>
+{#if settings.dimension === '2d'}
+  <Panel title="Numerics">
+    <div class="field">
+      <span class="field-label">Laplacian stencil</span>
+      <Segmented
+        label="Laplacian stencil"
+        options={[
+          { value: '5pt', label: '5-point', title: 'Cheaper, but square-ish patterns' },
+          { value: '9pt', label: '9-point', title: 'More isotropic' },
+        ]}
+        bind:value={settings.stencil}
+      />
+    </div>
+    <div class="field">
+      <span class="field-label">Boundary</span>
+      <Segmented
+        label="Boundary condition"
+        options={[
+          { value: 'periodic', label: 'Periodic', title: 'Edges wrap around (a torus)' },
+          { value: 'neumann', label: 'No-flux', title: 'Nothing crosses the edges' },
+        ]}
+        bind:value={settings.boundary}
+      />
+    </div>
+    <div class="field">
+      <span class="field-label">Grid</span>
+      <Segmented
+        label="Grid size"
+        options={GRID_SIZES.map((n) => ({ value: n, label: `${n}²` }))}
+        bind:value={settings.gridSize}
+      />
+    </div>
+  </Panel>
+{/if}
 
 <Panel title="View">
   <div class="field">
@@ -169,7 +174,9 @@
     min={1}
     max={30}
     step={1}
-    description="Drag on the simulation to add chemical; right- or shift-drag to erase."
+    description={settings.dimension === '3d'
+      ? 'Shift-drag on the shape to add chemical; Alt- or right-drag to erase.'
+      : 'Drag on the simulation to add chemical; right- or shift-drag to erase.'}
     bind:value={settings.brushRadius}
   />
 </Panel>

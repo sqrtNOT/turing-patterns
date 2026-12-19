@@ -66,6 +66,7 @@ export const grayScott: ReactionModel = {
   ],
   // Pearson's (1993) scaling: D_u / D_v = 2 on a unit grid.
   defaults: { params: { F: 0.0367, k: 0.0649 }, Du: 0.2097, Dv: 0.105, dt: 1, stepsPerFrame: 16 },
+  volumeDefaults: { params: { F: 0.035, k: 0.065 }, Du: 0.0524, Dv: 0.0262, dt: 1, stepsPerFrame: 64 },
   presets: [
     {
       name: 'Mitosis',

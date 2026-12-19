@@ -74,12 +74,50 @@
   </section>
 
   <section>
-    <h3>6. How the simulation works</h3>
+    <h3>6. Why tails have stripes: shape decides the pattern</h3>
+    <p>
+      The wavelength is set by the chemistry, but which patterns <em>fit</em> is set by the domain. A spot needs room in
+      every direction. On a wide body there is room for many spots side by side, but where the body is thinner than about
+      one wavelength, the only mode that fits is a band that wraps all the way round. James Murray used this to explain
+      why so many spotted animals, such as cheetahs and genets, have ringed tails: the same mechanism that spots the
+      body has no room to make spots near the tip of a tapering tail. It also predicts that an animal too small for even
+      one wavelength stays plain.
+    </p>
+    <p>
+      The linear theory makes this precise. A pattern running around a tube of radius <Katex tex="r" /> with no flux
+      through its wall has wavenumber at least <Katex tex={String.raw`k \approx 1.84 / r`} />. If that is beyond the top of
+      the unstable band, <Katex tex={String.raw`k_{\max}`} /> in the dispersion plot, nothing around the tube can grow and
+      only rings along it remain: rings need <Katex tex={String.raw`r < 1.84 / k_{\max}`} />. A narrow band, close to the
+      Turing threshold, makes the switch sharp. The cat's 3D settings put it at about 0.18 wavelengths, a radius of about
+      4 voxels, and measuring the simulated tail shows clean rings toward its tip, where it is that thin, and spots
+      where it widens into the body.
+    </p>
+    <p>
+      Switch to <em>3D shape</em> and pick the cat to watch it happen: with Gierer–Meinhardt and one set of parameters,
+      its body spots while the thin end of its tail rings, and so do its slender lower legs. You can upload your own <code>.obj</code> or
+      <code>.stl</code> mesh to try other animals. One simplification: here the chemicals diffuse through the whole
+      volume of the shape, whereas real coat patterns are laid down in a thin layer of skin. For shapes like tails and
+      legs the conclusion is the same, because what matters is the cross-section compared with the wavelength.
+    </p>
+  </section>
+
+  <section>
+    <h3>7. How the simulation works</h3>
     <p>
       The grid lives in a floating-point GPU texture. Every step a fragment shader computes the Laplacian with a 5- or
       9-point stencil and takes an explicit Euler step, rendering into a second texture. Then the two swap. Explicit
       Euler is only stable for <Katex tex={String.raw`\Delta t \lesssim \Delta x^2 / (4 D)`} />: push the time step past
-      the limit shown under the slider and the simulation blows up (NaNs are drawn in magenta).
+      the limit shown under the slider and the simulation blows up.
+    </p>
+    <p>
+      In 3D the <Katex tex="n^3" /> voxels are laid out as a grid of <Katex tex={String.raw`n \times n`} /> slices in a
+      single texture, so each step is still one pass, now with a 7-point Laplacian (stable for
+      <Katex tex={String.raw`\Delta t < \Delta x^2 / (6D)`} />). Each voxel also stores its signed distance to the shape's
+      surface. Voxels outside are frozen, and a neighbour outside the shape counts as equal to the voxel itself, so no
+      chemical leaks through the surface. An uploaded mesh is voxelised by casting rays along all three axes and voting,
+      which copes with small holes and overlapping parts; a distance transform then turns the voxels into a smooth
+      surface. The picture is drawn by sphere tracing that distance field and colouring the surface by the concentration
+      just beneath it.
     </p>
   </section>
 
@@ -96,6 +134,7 @@
         S. Kondo, T. Miura, “Reaction-Diffusion Model as a Framework for Understanding Biological Pattern Formation,”
         <em>Science</em> 329 (2010).
       </li>
+      <li>J. D. Murray, “How the Leopard Gets Its Spots,” <em>Scientific American</em> 258(3) (1988).</li>
       <li>J. D. Murray, <em>Mathematical Biology II: Spatial Models and Biomedical Applications</em>, Springer.</li>
     </ul>
   </section>

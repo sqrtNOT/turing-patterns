@@ -13,6 +13,12 @@ Tune the chemistry in real time, paint with the cursor, and watch linear stabili
   presets that say what to expect and suggest an experiment to try. The claims those notes make are
   unit-tested against the linear theory.
 - **Every parameter is live.** Sliders feed shader uniforms directly, so changes apply mid-simulation.
+- **3D shapes and your own meshes.** Run any model inside a cube, sphere, torus or a cat, or upload
+  an `.obj`/`.stl` (processed locally, never uploaded). With one set of Gierer–Meinhardt parameters
+  the cat's body spots while the thin end of its tapering tail gets rings: Murray's explanation of
+  why spotted animals so often have ringed tails. The switch happens where the tail's radius drops
+  below 1.84 / k_max, as linear theory predicts; a unit test checks the cat's tail and body against that. Orbit, zoom, slice the
+  shape open with a cut plane, and paint chemical directly onto it.
 - **Paint and erase** chemical with the mouse or touch.
 - **Parameter map** coloured by linear stability regime (Turing, stable, oscillatory, saddle), with
   click-to-explore and a **sweep mode** that runs the entire map at once in the simulation.
@@ -44,12 +50,16 @@ npm run dev
 src/
   models/      Model definitions: equations, params, GLSL reaction term, Jacobian, steady state
   analysis/    Pure math: linear stability, dispersion relation, FFT, numerical stability limits
-  sim/         Initial conditions and the CPU reference solver
-  gpu/         WebGL2 simulator, shaders, colour maps, GPU↔CPU self-test
+  sim/         Initial conditions, CPU reference solvers (2D and 3D), 3D shapes,
+               mesh parsing, voxelisation and signed distance fields
+  gpu/         WebGL2 simulators (2D and 3D), shaders, orbit camera, colour maps, GPU↔CPU self-tests
   ui/          Svelte components (canvas, controls, plots, parameter map)
   content/     The educational write-up
+  assets/      The cat mesh
   settings.ts  Settings schema and URL (de)serialisation
 tests/         Vitest suites for everything in analysis/, sim/, models/ and settings
+tools/
+  generate-mesh/  Local text → 3D mesh generator (Python, FLUX.1-schnell + TripoSR) that made the cat
 ```
 
 **One source of truth per model.** A `ReactionModel` object (`src/models/types.ts`) holds a model's
@@ -62,7 +72,24 @@ are all derived from it, so adding a model means writing one file and registerin
 `RGBA16F`). Each step is a full-screen fragment-shader pass that computes the Laplacian with
 `texelFetch` and takes an explicit Euler step into a second texture; the two then swap. Painting
 is another pass over the same ping-pong pair. Display maps one channel through a 256-entry
-colour lookup texture.
+colour lookup texture. `GridEngine` holds everything the 2D and 3D simulators share (ping-pong
+targets, checkpoints, the health check, the colour LUT); each subclass adds its own shaders.
+
+**3D.** An n³ grid is stored as an atlas of n×n slices in one 2D texture, so a 3D step is still a
+single full-screen pass. Each texel holds (u, v, sdf, 1), where `sdf` is the signed distance to the
+domain's surface. Voxels outside are frozen, and outside neighbours are replaced by the voxel itself,
+giving a no-flux boundary on any shape. The cube, sphere and torus are analytic SDFs; the cat is a
+bundled mesh, made from a text prompt on a local GPU with `tools/generate-mesh` (see its README).
+It and uploaded meshes are
+voxelised by casting rays along all three axes (crossing parity or non-zero winding, then a 2-of-3
+vote, so holes and overlapping parts don't break it) and turned into an SDF with a Felzenszwalb
+distance transform. The renderer sphere-traces the SDF with trilinear sampling and colours the
+surface by the concentration just beneath it; the brush uses the same camera on the CPU to find the
+voxel under the pointer.
+
+The 3D view simulates the whole volume of the shape, whereas real coat patterns form in a thin skin
+layer. For tails and legs the conclusion is the same, since it depends on the cross-section compared
+with the wavelength, and the explainer says so.
 
 **Correctness.** The analysis layer is pure TypeScript with no DOM dependencies and is unit-tested:
 
@@ -74,8 +101,11 @@ colour lookup texture.
 - An end-to-end test grows a Schnakenberg pattern from noise and checks that its FFT-measured
   wavelength matches the fastest-growing mode of the dispersion relation.
 
-The GPU shader is checked against the CPU solver in the browser (footer button): agreement is
-about 1e-6 after 200 steps in float32.
+The GPU shaders are checked against the CPU solvers in the browser (footer button): agreement is
+about 1e-6 after 200 steps in float32, in 2D and in 3D. The 3D data layer is unit-tested too: atlas
+layout, OBJ/STL parsing, voxelised volumes against the analytic sphere (including overlapping and
+flipped meshes), the distance transform against brute force, mass conservation inside a sphere, and
+ray picking.
 
 ## The mathematics
 
@@ -97,6 +127,8 @@ The page explains each step; see `src/content/Explainer.svelte`.
 - [ ] WebGPU compute backend behind the same `Simulator` interface.
 - [ ] Headless browser test (Playwright) running the GPU self-test in CI.
 - [ ] Spatially varying parameters painted by the user.
+- [ ] Surface (skin-only) reaction–diffusion on meshes, alongside the volumetric mode.
+- [ ] Voxelise large meshes in a Web Worker so the page stays responsive.
 
 ## References
 
@@ -104,4 +136,5 @@ The page explains each step; see `src/content/Explainer.svelte`.
 - J. E. Pearson, "Complex Patterns in a Simple System," _Science_ 261 (1993).
 - S. Kondo, T. Miura, "Reaction-Diffusion Model as a Framework for Understanding Biological
   Pattern Formation," _Science_ 329 (2010).
+- J. D. Murray, "How the Leopard Gets Its Spots," _Scientific American_ 258(3) (1988).
 - J. D. Murray, _Mathematical Biology II_, Springer.

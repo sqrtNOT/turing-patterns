@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { runGpuSelfTest, type SelfTestResult } from '../gpu/selfTest';
+  import { runGpuSelfTest, runGpuSelfTest3D, type SelfTestResult } from '../gpu/selfTest';
   import { MODELS } from '../models';
 
   let results: SelfTestResult[] = $state([]);
@@ -8,7 +8,7 @@
   function run() {
     error = null;
     try {
-      results = MODELS.map((m) => runGpuSelfTest(m.id));
+      results = MODELS.flatMap((m) => [runGpuSelfTest(m.id), runGpuSelfTest3D(m.id)]);
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     }
