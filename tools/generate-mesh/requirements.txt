@@ -1,0 +1,14 @@
+numpy
+diffusers
+transformers
+accelerate
+sentencepiece
+protobuf
+safetensors
+huggingface_hub
+trimesh
+scikit-image
+einops
+omegaconf
+pillow
+gguf

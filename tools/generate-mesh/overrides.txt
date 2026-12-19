@@ -1,0 +1,4 @@
+# PyTorch is installed separately (ROCm or CUDA build to match your GPU); never let
+# another package's dependency on it pull in a different build.
+torch ; sys_platform == 'never'
+triton ; sys_platform == 'never'

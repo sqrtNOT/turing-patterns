@@ -3,3 +3,13 @@ dist
 coverage
 *.local
 .DS_Store
+
+# Local mesh generator (tools/generate-mesh)
+tools/generate-mesh/.venv/
+tools/generate-mesh/vendor/
+tools/generate-mesh/out/
+tools/generate-mesh/models/
+__pycache__/
+
+# Local Claude app settings (dev-server launcher for the preview pane)
+.claude/
