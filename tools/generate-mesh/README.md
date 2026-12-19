@@ -64,8 +64,22 @@ The app's cat (`src/assets/cat.obj`) was made with
 .venv/bin/python generate.py "a cat with a long tail" --seed 0 --resolution 80 -o out/cat.obj
 ```
 
-`--resolution 80` (the marching-cubes grid; default 256) keeps it to about 8,000
-triangles and 60 KB gzipped, still finer than the app's 128³ grid needs.
+`--resolution 80` (the marching-cubes grid; default 256) keeps it small, still
+finer than the app's 128³ grid needs.
+
+TripoSR sees only one side of the animal, so a leg hidden behind another comes
+out as a guess. The cat's inner front leg came out as a stump, and
+`graft_limb.py` replaced it below the wrist with a mirror image of the other
+front leg:
+
+```bash
+.venv/bin/python graft_limb.py out/cat.obj -o out/cat.obj --cut -0.36 \
+    --source 0.12,0.30,-0.20,-0.09 --target 0.16,0.30,-0.08,0.05
+```
+
+The boxes (x0,x1,z0,z1, in the mesh's coordinates) pick out the good and bad
+limbs, and everything below `--cut` in the bad one is replaced. The result is
+about 10,700 triangles and 300 KB (80 KB gzipped).
 
 ## Notes
 
