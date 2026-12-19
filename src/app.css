@@ -16,7 +16,7 @@
 
   color-scheme: dark;
   font-family: var(--sans);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.5;
   color: var(--text);
   background: var(--bg);
@@ -34,7 +34,7 @@ body {
 
 button {
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 0.9rem;
   padding: 6px 12px;
   color: var(--text);
   background: var(--surface-2);

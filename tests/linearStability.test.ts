@@ -6,7 +6,7 @@ import {
   growthRate,
 } from '../src/analysis/linearStability';
 import { checkerboardGain, explicitEulerDtLimit } from '../src/analysis/numerics';
-import { COMMON_PARAMS, getModel, MODELS, packParams } from '../src/models';
+import { COMMON_PARAMS, getModel, MODELS, packParams, presetsFor } from '../src/models';
 import type { Mat2 } from '../src/models';
 
 describe('eigenvalues', () => {
@@ -86,13 +86,18 @@ describe('models', () => {
         expect(J[3]).toBeCloseTo(fd(1, 1), 6);
       });
 
-      it('has presets inside the slider ranges', () => {
-        for (const preset of model.presets) {
-          for (const spec of model.params) {
-            const v = preset.params[spec.key];
-            if (v === undefined) continue;
-            expect(v).toBeGreaterThanOrEqual(spec.min);
-            expect(v).toBeLessThanOrEqual(spec.max);
+      it('has 2D and 3D presets inside the slider ranges and stable in time', () => {
+        for (const dimension of ['2d', '3d'] as const) {
+          const defaults = dimension === '3d' ? model.volumeDefaults : model.defaults;
+          for (const preset of presetsFor(model, dimension)) {
+            for (const spec of [...model.params, COMMON_PARAMS.Du, COMMON_PARAMS.Dv, COMMON_PARAMS.dt]) {
+              const v = preset.params[spec.key] ?? preset[spec.key as 'Du' | 'Dv' | 'dt'];
+              if (v === undefined) continue;
+              expect(v).toBeGreaterThanOrEqual(spec.min);
+              expect(v).toBeLessThanOrEqual(spec.max);
+            }
+            const D = Math.max(preset.Du ?? defaults.Du, preset.Dv ?? defaults.Dv);
+            expect(preset.dt ?? defaults.dt).toBeLessThan(explicitEulerDtLimit(dimension === '3d' ? '7pt' : '5pt', D));
           }
         }
       });
@@ -113,26 +118,39 @@ describe('models', () => {
     });
   }
 
-  /** Linear regime of a preset, optionally with overrides, at the model's default diffusion. */
-  const regimeOf = (modelId: string, name: string, overrides: Record<string, number> = {}) => {
+  /**
+   * Linear regime of a preset in 2D or 3D, optionally with overrides, at the
+   * preset's diffusion or else the defaults for that space.
+   */
+  const regimeOf = (
+    modelId: string,
+    name: string,
+    overrides: Record<string, number> = {},
+    dimension: '2d' | '3d' = '2d',
+  ) => {
     const model = getModel(modelId);
-    const preset = model.presets.find((x) => x.name === name)!;
-    const { Du, Dv, ...rest } = { Du: model.defaults.Du, Dv: model.defaults.Dv, ...overrides };
-    const p = packParams(model, { ...model.defaults.params, ...preset.params, ...rest });
+    const defaults = dimension === '3d' ? model.volumeDefaults : model.defaults;
+    const preset = presetsFor(model, dimension).find((x) => x.name === name)!;
+    const { Du, Dv, ...rest } = { Du: preset.Du ?? defaults.Du, Dv: preset.Dv ?? defaults.Dv, ...overrides };
+    const p = packParams(model, { ...defaults.params, ...preset.params, ...rest });
     return analyzeTuring(model.jacobian(model.steadyState(p)!, p), Du, Dv).regime;
   };
 
   // These pin down the claims made in the presets' "what to expect" and "try this" notes.
-  it('backs up the Schnakenberg preset notes', () => {
-    expect(regimeOf('schnakenberg', 'Classic')).toBe('turing');
-    expect(regimeOf('schnakenberg', 'Classic', { Dv: 0.9 })).toBe('turing');
-    expect(regimeOf('schnakenberg', 'Classic', { Dv: 0.85 })).toBe('stable');
-    expect(regimeOf('schnakenberg', 'Near onset')).toBe('turing');
-    expect(regimeOf('schnakenberg', 'Near onset', { b: 1.6 })).toBe('stable');
-    expect(regimeOf('schnakenberg', 'Stable')).toBe('stable');
-    expect(regimeOf('schnakenberg', 'Stable', { Dv: COMMON_PARAMS.Dv.max })).toBe('stable');
-    expect(regimeOf('schnakenberg', 'Hopf')).toBe('oscillatory');
-    expect(regimeOf('schnakenberg', 'Hopf', { Dv: 0.1 })).toBe('oscillatory');
+  it('backs up the Schnakenberg preset notes, in 2D and 3D', () => {
+    for (const dim of ['2d', '3d'] as const) {
+      const { Du } = dim === '3d' ? getModel('schnakenberg').volumeDefaults : getModel('schnakenberg').defaults;
+      expect(regimeOf('schnakenberg', 'Classic', {}, dim)).toBe('turing');
+      // "Once it is below about 8.6 times D_u, the Turing conditions fail."
+      expect(regimeOf('schnakenberg', 'Classic', { Dv: 8.7 * Du }, dim)).toBe('turing');
+      expect(regimeOf('schnakenberg', 'Classic', { Dv: 8.5 * Du }, dim)).toBe('stable');
+      expect(regimeOf('schnakenberg', 'Near onset', {}, dim)).toBe('turing');
+      expect(regimeOf('schnakenberg', 'Near onset', { b: 1.6 }, dim)).toBe('stable');
+      expect(regimeOf('schnakenberg', 'Stable', {}, dim)).toBe('stable');
+      expect(regimeOf('schnakenberg', 'Stable', { Dv: COMMON_PARAMS.Dv.max }, dim)).toBe('stable');
+      expect(regimeOf('schnakenberg', 'Hopf', {}, dim)).toBe('oscillatory');
+      expect(regimeOf('schnakenberg', 'Hopf', { Dv: Du }, dim)).toBe('oscillatory');
+    }
   });
 
   it('backs up the Gierer–Meinhardt preset notes', () => {
@@ -142,9 +160,26 @@ describe('models', () => {
     expect(regimeOf('gierer-meinhardt', 'Stable')).toBe('stable');
   });
 
+  it('backs up the Gierer–Meinhardt 3D preset notes', () => {
+    const model = getModel('gierer-meinhardt');
+    const band = (name: string) => {
+      const preset = presetsFor(model, '3d').find((x) => x.name === name)!;
+      const p = packParams(model, preset.params);
+      return analyzeTuring(model.jacobian(model.steadyState(p)!, p), preset.Du!, preset.Dv!).band!;
+    };
+    for (const name of ['Rings', 'Small spots', 'Bands']) expect(regimeOf('gierer-meinhardt', name, {}, '3d')).toBe('turing');
+    expect(regimeOf('gierer-meinhardt', 'Stable', {}, '3d')).toBe('stable');
+    // Rings is the 3D default; Bands' band is narrower than Rings'.
+    const { params, Du, Dv, dt } = model.volumeDefaults;
+    expect(presetsFor(model, '3d')[0]).toMatchObject({ name: 'Rings', params, Du, Dv, dt });
+    const [lo, hi] = band('Rings');
+    const [blo, bhi] = band('Bands');
+    expect(bhi - blo).toBeLessThan(hi - lo);
+  });
+
   it('gives every preset guidance', () => {
     for (const model of MODELS) {
-      for (const preset of model.presets) {
+      for (const preset of [...presetsFor(model, '2d'), ...presetsFor(model, '3d')]) {
         expect(preset.expect.length).toBeGreaterThan(20);
         expect(preset.tryThis.length).toBeGreaterThan(20);
       }

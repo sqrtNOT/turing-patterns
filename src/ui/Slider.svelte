@@ -61,7 +61,7 @@
     align-items: baseline;
     justify-content: space-between;
     gap: 8px;
-    font-size: 0.85rem;
+    font-size: 0.95rem;
   }
   label {
     color: var(--text);
@@ -73,7 +73,7 @@
   }
   output {
     font-family: var(--mono);
-    font-size: 0.8rem;
+    font-size: 0.9rem;
     color: var(--accent);
     font-variant-numeric: tabular-nums;
   }
@@ -119,7 +119,7 @@
   }
   .hint {
     margin: 2px 0 0;
-    font-size: 0.75rem;
+    font-size: 0.85rem;
     line-height: 1.35;
     color: var(--muted);
   }

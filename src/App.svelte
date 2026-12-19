@@ -5,7 +5,9 @@
   import ControlPanel from './ui/ControlPanel.svelte';
   import DispersionPlot from './ui/DispersionPlot.svelte';
   import MathPanel from './ui/MathPanel.svelte';
+  import ParameterMap from './ui/ParameterMap.svelte';
   import SelfTest from './ui/SelfTest.svelte';
+  import SettingsPanels from './ui/SettingsPanels.svelte';
   import SimCanvas from './ui/SimCanvas.svelte';
   import Toolbar from './ui/Toolbar.svelte';
 
@@ -58,33 +60,33 @@
   <main class="workspace">
     <section class="stage" aria-label="Simulation">
       <Toolbar />
-      <div class="stage-body">
-        <div class="viewer">
-          {#if settings.dimension === '3d'}
-            {#await loadVolumeCanvas() then { default: VolumeCanvas }}
-              <VolumeCanvas />
-            {/await}
-            <p class="hint">
-              Drag to rotate · scroll to zoom · <kbd>Shift</kbd>-drag to add chemical · <kbd>Alt</kbd>- or right-drag
-              to erase · double-click to reset the view · <kbd>Space</kbd> play/pause · <kbd>R</kbd> reset
-            </p>
-          {:else}
-            <SimCanvas />
-            <p class="hint">
-              Drag to add chemical · right-drag or <kbd>Shift</kbd> to erase · <kbd>Space</kbd> play/pause ·
-              <kbd>R</kbd> reset · <kbd>.</kbd> step
-            </p>
-          {/if}
-        </div>
-        <div class="analysis">
-          <DispersionPlot />
-          <MathPanel />
-        </div>
-      </div>
+      {#if settings.dimension === '3d'}
+        {#await loadVolumeCanvas() then { default: VolumeCanvas }}
+          <VolumeCanvas />
+        {/await}
+        <p class="hint">
+          Drag to rotate · scroll to zoom · <kbd>Shift</kbd>-drag to add chemical · <kbd>Alt</kbd>- or right-drag to
+          erase · double-click to reset the view · <kbd>Space</kbd> play/pause · <kbd>R</kbd> reset
+        </p>
+      {:else}
+        <SimCanvas />
+        <p class="hint">
+          Drag to add chemical · right-drag or <kbd>Shift</kbd> to erase · <kbd>Space</kbd> play/pause ·
+          <kbd>R</kbd> reset · <kbd>.</kbd> step
+        </p>
+      {/if}
     </section>
-    <aside class="sidebar" aria-label="Controls">
-      <ControlPanel />
-    </aside>
+    <div class="panels">
+      <aside class="column" aria-label="Controls">
+        <ControlPanel />
+        <SettingsPanels />
+      </aside>
+      <section class="column" aria-label="Analysis">
+        <DispersionPlot />
+        <ParameterMap />
+        <MathPanel />
+      </section>
+    </div>
   </main>
 
   <Explainer />
@@ -97,7 +99,7 @@
 
 <style>
   .app {
-    max-width: 1440px;
+    max-width: 2200px;
     margin: 0 auto;
     padding: 20px 24px 48px;
   }
@@ -123,60 +125,49 @@
   }
   .brand p {
     margin: 2px 0 0;
-    font-size: 0.85rem;
+    font-size: 0.95rem;
     color: var(--muted);
   }
   .masthead a {
     color: var(--muted);
-    font-size: 0.85rem;
+    font-size: 0.95rem;
     text-decoration: none;
   }
   .masthead a:hover {
     color: var(--text);
   }
+  /*
+   * The canvas stays in view, as large as the window's height allows, while
+   * the panels beside it scroll with the page: in two columns where there is
+   * room, else one.
+   */
   .workspace {
+    --canvas: calc(100vh - 175px);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, var(--canvas)) minmax(320px, 1fr);
     gap: 20px;
     align-items: start;
   }
   .stage {
+    position: sticky;
+    top: 16px;
     min-width: 0;
   }
   .hint {
     margin: 8px 0 0;
-    font-size: 0.75rem;
+    font-size: 0.85rem;
     color: var(--muted);
   }
-  .analysis {
+  .panels {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: 16px;
-    margin-top: 16px;
+    gap: 12px;
     align-items: start;
   }
-  /* On wide screens keep the canvas within the viewport and put the analysis beside it. */
-  @media (min-width: 1280px) {
-    .stage-body {
-      display: grid;
-      grid-template-columns: minmax(0, calc(100vh - 150px)) minmax(320px, 1fr);
-      gap: 16px;
-      align-items: start;
-    }
-    .analysis {
-      grid-template-columns: 1fr;
-      margin-top: 0;
-    }
-  }
-  .sidebar {
+  .column {
     display: grid;
     gap: 12px;
-    position: sticky;
-    top: 16px;
-    max-height: calc(100vh - 32px);
-    overflow-y: auto;
-    padding-right: 4px;
-    scrollbar-width: thin;
+    min-width: 0;
   }
   footer {
     margin-top: 72px;
@@ -187,7 +178,7 @@
     justify-content: space-between;
     gap: 12px;
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: 0.9rem;
   }
   footer p {
     margin: 0;
@@ -196,10 +187,8 @@
     .workspace {
       grid-template-columns: 1fr;
     }
-    .sidebar {
+    .stage {
       position: static;
-      max-height: none;
-      overflow: visible;
     }
   }
 </style>

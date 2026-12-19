@@ -18,6 +18,13 @@ export interface ParamSpec {
 export interface Preset {
   readonly name: string;
   readonly params: Readonly<Record<string, number>>;
+  /**
+   * Diffusion and time step, for presets that change the wavelength. When
+   * absent, choosing the preset leaves them as they are.
+   */
+  readonly Du?: number;
+  readonly Dv?: number;
+  readonly dt?: number;
   /** What the simulation should do with these params. */
   readonly expect: string;
   /** A hands-on experiment to run from this preset. */
@@ -60,6 +67,11 @@ export interface ReactionModel {
    */
   readonly volumeDefaults: ModelDefaults;
   readonly presets: readonly Preset[];
+  /**
+   * Presets for 3D shapes, where diffusion differs and the shape itself
+   * matters. Models whose 2D presets work unchanged in 3D leave this out.
+   */
+  readonly volumePresets?: readonly Preset[];
   /** The two params spanning the parameter map and the spatial sweep (x, y). */
   readonly map: { readonly x: string; readonly y: string };
   /**

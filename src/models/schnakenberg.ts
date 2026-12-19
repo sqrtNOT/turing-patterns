@@ -68,7 +68,7 @@ export const schnakenberg: ReactionModel = {
       expect:
         'Spots grow straight out of the random noise, with a spacing close to the predicted wavelength in the dispersion panel.',
       tryThis:
-        'Lower D_v slowly. Below about 0.86 (D_v / D_u ≈ 8.6) the Turing conditions fail; press Reset and no pattern forms.',
+        'Lower D_v slowly. Once it is below about 8.6 times D_u, the Turing conditions fail; press Reset and no pattern forms.',
     },
     {
       name: 'Near onset',
@@ -89,7 +89,7 @@ export const schnakenberg: ReactionModel = {
       expect:
         'tr J > 0, so the uniform state is unstable even without diffusion. But the Turing modes grow faster, so after a brief wobble a still pattern locks in.',
       tryThis:
-        'Set D_v equal to D_u (0.1) and press Reset. With no Turing modes left, the whole field fires in periodic bursts.',
+        'Set D_v equal to D_u and press Reset. With no Turing modes left, the whole field fires in periodic bursts.',
     },
   ],
   map: { x: 'a', y: 'b' },

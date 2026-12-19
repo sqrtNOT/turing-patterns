@@ -47,7 +47,7 @@
     gap: 16px;
     margin: 0;
     font-family: var(--mono);
-    font-size: 0.75rem;
+    font-size: 0.85rem;
     font-variant-numeric: tabular-nums;
   }
   .stats div {

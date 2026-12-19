@@ -35,7 +35,7 @@
     align-items: center;
     gap: 8px 16px;
     font-family: var(--mono);
-    font-size: 0.75rem;
+    font-size: 0.85rem;
   }
   .pass {
     color: var(--accent);

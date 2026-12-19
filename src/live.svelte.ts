@@ -4,11 +4,13 @@
  */
 import { analyzeTuring } from './analysis/linearStability';
 import { explicitEulerDtLimit, type LaplacianStencil } from './analysis/numerics';
-import { getModel, packParams } from './models';
+import { getModel, packParams, presetsFor } from './models';
 import { settings } from './state.svelte';
 
 class LiveAnalysis {
   readonly model = $derived(getModel(settings.modelId));
+  /** The presets for the current space: 3D has its own for some models. */
+  readonly presets = $derived(presetsFor(this.model, settings.dimension));
   readonly packed = $derived(packParams(this.model, settings.params));
   readonly steadyState = $derived(this.model.steadyState(this.packed));
   readonly jacobian = $derived(this.steadyState ? this.model.jacobian(this.steadyState, this.packed) : null);

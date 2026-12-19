@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeTuring, dispersionCurve } from '../src/analysis/linearStability';
 import { cameraBasis, defaultCamera, rayDirection } from '../src/gpu/camera';
-import { getModel, packParams } from '../src/models';
+import { getModel, packParams, presetsFor } from '../src/models';
 import { CpuSolver3D } from '../src/sim/cpuSolver3d';
 import {
   fillFraction,
@@ -79,12 +79,22 @@ describe('shapes', () => {
     // fits into the grid with a 3-voxel margin.
     const n = 128;
     const { sdf } = builtinDomain('cat', n);
+    // The deepest point within 2 voxels, so a point near the centreline will do.
     const depth = (...p: [number, number, number]) => {
-      const [x, y, z] = p.map((c) => Math.floor(c * (n - 6) + n / 2));
-      return -sdf[voxelIndex(n, x, y, z)];
+      const [cx, cy, cz] = p.map((c) => Math.floor(c * (n - 6) + n / 2));
+      let deepest = -Infinity;
+      for (let z = cz - 2; z <= cz + 2; z++)
+        for (let y = cy - 2; y <= cy + 2; y++)
+          for (let x = cx - 2; x <= cx + 2; x++) deepest = Math.max(deepest, -sdf[voxelIndex(n, x, y, z)]);
+      return deepest;
     };
     expect(depth(-0.205, -0.221, -0.041)).toBeGreaterThan(ringRadius); // tail base: spots fit
     expect(depth(-0.33, -0.418, -0.19)).toBeLessThan(ringRadius); // tail tip: only rings
+    // The Small spots preset halves the wavelength, so spots fit down the lower tail.
+    const small = presetsFor(model, '3d').find((x) => x.name === 'Small spots')!;
+    const smallBand = analyzeTuring(model.jacobian(model.steadyState(p)!, p), small.Du!, small.Dv!).band!;
+    expect(depth(-0.25, -0.39, -0.1)).toBeLessThan(ringRadius);
+    expect(depth(-0.25, -0.39, -0.1)).toBeGreaterThan(1.84 / smallBand[1]);
     // Body: spots in every direction. Distances are clamped, so count its
     // thickness side to side, its thinnest direction, through the middle.
     const [cx, cy] = [-0.016, -0.049].map((c) => Math.floor(c * (n - 6) + n / 2));

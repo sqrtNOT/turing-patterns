@@ -1,7 +1,6 @@
 <script lang="ts">
   import { MeshError, parseMesh } from '../sim/mesh';
   import { BUILTIN_SHAPES, SHAPE_LABELS, type ShapeId } from '../sim/shapes';
-  import { VOLUME_SIZES } from '../settings';
   import { runtime, selectDimension, selectModel, settings, uploads } from '../state.svelte';
   import Panel from './Panel.svelte';
   import Segmented from './Segmented.svelte';
@@ -51,7 +50,7 @@
   const fillPercent = $derived(runtime.domainFill === null ? null : Math.round(runtime.domainFill * 100));
 </script>
 
-<Panel title="Space">
+<Panel title="Space" blurb="A flat sheet, or the inside of a 3D shape.">
   <Segmented
     label="Dimension"
     options={[
@@ -90,29 +89,20 @@
         {/if}
       {/if}
       {#if uploadError}<p class="error" role="alert">{uploadError}</p>{/if}
-      <p class="note">Your mesh is processed in this browser and never uploaded anywhere.</p>
+      <p class="note">Stays in this browser; nothing is uploaded.</p>
     </div>
 
-    <div class="field">
-      <span class="field-label">Grid</span>
-      <Segmented
-        label="Voxels per side"
-        options={VOLUME_SIZES.map((n) => ({ value: n, label: `${n}³` }))}
-        bind:value={settings.volumeSize}
-      />
-    </div>
     <Slider
       label="Cut away"
       tex="z"
       min={0}
       max={1}
       step={0.01}
-      description="Slice the shape open to see the pattern inside. At 1 nothing is cut."
+      description="Slice the shape open to see inside."
       bind:value={settings.cut}
     />
     <p class="tip">
-      Patterns depend on size. Where the body is wide there is room for spots in every direction; where a tail's radius
-      falls below about a fifth of a wavelength, nothing can grow around it and only rings fit.
+      Shape matters: wide parts have room for spots, thin tails only for rings.
       <button class="link" onclick={showCat}>Show spots and rings on the cat</button>
     </p>
   {/if}
@@ -125,9 +115,9 @@
   .field-label {
     display: block;
     margin-bottom: 6px;
-    font-size: 0.85rem;
+    font-size: 0.95rem;
   }
-  .field + :global(.slider) {
+  .upload + :global(.slider) {
     margin-top: 12px;
   }
   .upload {
@@ -138,7 +128,7 @@
     padding: 7px 10px;
     border-radius: 8px;
     border: 1px dashed var(--border);
-    font-size: 0.8rem;
+    font-size: 0.9rem;
     text-align: center;
     cursor: pointer;
   }
@@ -159,7 +149,7 @@
   }
   p {
     margin: 6px 0 0;
-    font-size: 0.75rem;
+    font-size: 0.85rem;
     line-height: 1.5;
     color: var(--muted);
   }

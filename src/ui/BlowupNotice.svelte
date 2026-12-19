@@ -64,7 +64,7 @@
     border-radius: 10px;
     background: rgba(11, 13, 18, 0.92);
     border: 1px solid var(--warn);
-    font-size: 0.82rem;
+    font-size: 0.9rem;
     line-height: 1.5;
     backdrop-filter: blur(4px);
   }

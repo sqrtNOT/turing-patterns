@@ -44,6 +44,22 @@ function steadyState([, mu, kappa, sigma]: readonly number[]): Vec2 | null {
   return a > 0 ? [a, (a * a) / mu] : null;
 }
 
+/**
+ * The 3D defaults, tuned for the cat (src/assets/cat.obj) and checked by
+ * measuring the pattern. λ ≈ 23 voxels with a narrow unstable band
+ * (k ∈ [0.15, 0.43]), so a tube with radius below 1.84 / 0.43 ≈ 4.2 voxels
+ * (0.18 λ) has no unstable mode around it and can only form rings: the cat's
+ * tail is about 4 voxels thick along most of its length. The body, about two
+ * wavelengths thick, forms spots. A trace of saturation makes the rings win
+ * reliably from any random start.
+ */
+const CAT = {
+  params: { rho: 0.012, mu: 2, kappa: 0.01, sigma: 0.01 },
+  Du: 0.048,
+  Dv: 1.44,
+  dt: 0.1,
+};
+
 export const giererMeinhardt: ReactionModel = {
   id: 'gierer-meinhardt',
   name: 'Gierer–Meinhardt',
@@ -96,20 +112,7 @@ export const giererMeinhardt: ReactionModel = {
   ],
   // D_h / D_a = 100 keeps the instability alive well into the saturated (striped) regime.
   defaults: { params: { rho: 0.012, mu: 2, kappa: 0, sigma: 0.01 }, Du: 0.02, Dv: 2, dt: 0.1, stepsPerFrame: 64 },
-  // Tuned for the cat (src/assets/cat.obj) and checked by measuring the
-  // pattern. λ ≈ 23 voxels with a narrow unstable band (k ∈ [0.15, 0.43]),
-  // so a tube with radius below 1.84 / 0.43 ≈ 4.2 voxels (0.18 λ) has no
-  // unstable mode around it and can only form rings: the cat's tail is about
-  // 4 voxels thick along most of its length. The body, about two wavelengths
-  // thick, forms spots. A trace of saturation makes the rings win reliably
-  // from any random start.
-  volumeDefaults: {
-    params: { rho: 0.012, mu: 2, kappa: 0.01, sigma: 0.01 },
-    Du: 0.048,
-    Dv: 1.44,
-    dt: 0.1,
-    stepsPerFrame: 128,
-  },
+  volumeDefaults: { params: CAT.params, Du: CAT.Du, Dv: CAT.Dv, dt: CAT.dt, stepsPerFrame: 128 },
   presets: [
     {
       name: 'Spots',
@@ -135,6 +138,44 @@ export const giererMeinhardt: ReactionModel = {
       params: { kappa: 0.3, mu: 2 },
       expect: 'Too much saturation: the activator can no longer outrun its inhibitor, and the noise dies away.',
       tryThis: 'Find where the Turing region ends on the parameter map, then step κ back across that edge and press Reset.',
+    },
+  ],
+  volumePresets: [
+    {
+      name: 'Rings',
+      ...CAT,
+      expect:
+        'Spots on the body and rings toward the thin end of the tail, where its radius is below about a fifth of a wavelength and nothing can grow around it.',
+      tryThis:
+        'Drag Cut away to slice the cat open: the spots are blobs that run through the whole body. Then try Small spots, the same chemistry with a shorter wavelength.',
+    },
+    {
+      name: 'Small spots',
+      ...CAT,
+      // A quarter of the diffusion halves every wavelength, to about 12 voxels.
+      Du: 0.012,
+      Dv: 0.36,
+      dt: 0.2,
+      expect:
+        'A quarter of the diffusion halves the wavelength, to about 12 voxels. Now most of the tail is wide enough for spots, and they run down it nearly to the tip.',
+      tryThis:
+        'Raise D_a and D_h together, keeping their ratio, and press Reset each time: the spots grow until the tail only has room for rings.',
+    },
+    {
+      name: 'Bands',
+      ...CAT,
+      params: { ...CAT.params, kappa: 0.05 },
+      expect:
+        'Saturation caps the peaks so they spread sideways: the tail is ringed from base to tip, the legs are banded and the body breaks into broad patches.',
+      tryThis:
+        'Compare the dispersion plot with Rings: the unstable band is narrower, so fewer wavelengths compete and the rings wrap the tail more cleanly.',
+    },
+    {
+      name: 'Stable',
+      ...CAT,
+      params: { ...CAT.params, kappa: 0.3 },
+      expect: 'Too much saturation: the activator can no longer outrun its inhibitor, and the cat stays plain.',
+      tryThis: 'Step κ back down, pressing Reset each time, to find where the pattern returns. The parameter map marks the edge.',
     },
   ],
   map: { x: 'kappa', y: 'mu' },

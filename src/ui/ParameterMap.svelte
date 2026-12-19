@@ -159,7 +159,7 @@
   }
 </script>
 
-<Panel title="Parameter map">
+<Panel title="Parameter map" blurb="Where patterns can form. Click anywhere to go there.">
   {#snippet actions()}
     <div class="actions">
       {#if settings.sweep && !isFullRange}
@@ -200,7 +200,7 @@
           draft = null;
         }}
       ></canvas>
-      {#each live.model.presets as preset (preset.name)}
+      {#each live.presets as preset (preset.name)}
         {@const px = preset.params[axes.x.key]}
         {@const py = preset.params[axes.y.key]}
         {#if px !== undefined && py !== undefined}
@@ -253,7 +253,7 @@
       see where you are; drag on the map to sweep a smaller region, or click it to leave sweep mode.
     </p>
   {:else}
-    <p class="hint">Colours show linear theory for the uniform state; dots are presets. Click or drag to explore.</p>
+    <p class="hint">Colours are linear theory for the uniform state; dots are the presets.</p>
   {/if}
 </Panel>
 
@@ -264,7 +264,7 @@
   }
   .small {
     padding: 3px 10px;
-    font-size: 0.72rem;
+    font-size: 0.8rem;
   }
   .small.on {
     border-color: var(--accent);
@@ -282,7 +282,7 @@
     align-items: center;
     justify-content: space-between;
     font-family: var(--mono);
-    font-size: 0.65rem;
+    font-size: 0.8rem;
     color: var(--muted);
   }
   .y-axis {
@@ -351,7 +351,7 @@
     margin: 10px 0 0;
     padding: 0;
     list-style: none;
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     color: var(--muted);
   }
   .legend li {
@@ -367,7 +367,7 @@
   }
   .hint {
     margin: 8px 0 0;
-    font-size: 0.75rem;
+    font-size: 0.85rem;
     line-height: 1.45;
     color: var(--muted);
   }

@@ -50,7 +50,7 @@
   });
 </script>
 
-<Panel title="The math, live">
+<Panel title="The math, live" blurb="Steady state, Jacobian and the Turing conditions, as you drag." collapsible>
   {#each live.model.equations as eq, i (i)}
     <Katex tex={eq} display />
   {/each}
@@ -87,7 +87,7 @@
 <style>
   .label {
     margin: 14px 0 0;
-    font-size: 0.75rem;
+    font-size: 0.85rem;
     color: var(--muted);
   }
   .conditions {
@@ -96,7 +96,7 @@
     padding: 0;
     display: grid;
     gap: 4px;
-    font-size: 0.85rem;
+    font-size: 0.95rem;
   }
   .conditions li {
     display: grid;
@@ -116,7 +116,7 @@
   }
   .value {
     font-family: var(--mono);
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     color: var(--muted);
   }
   .verdict {
@@ -125,7 +125,7 @@
     border-radius: 8px;
     background: var(--surface-2);
     border-left: 3px solid var(--muted);
-    font-size: 0.82rem;
+    font-size: 0.9rem;
     line-height: 1.5;
     color: var(--muted);
   }

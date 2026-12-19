@@ -66,9 +66,18 @@ export function selectDimension(dimension: Dimension): void {
   if (dimension !== settings.dimension) switchTo(settings.modelId, dimension);
 }
 
+/**
+ * Starts the preset's experiment from a fresh initial state. Its notes describe
+ * what grows from that start, and without a restart Gray–Scott can't recover
+ * from a run that died out: its plain state is stable for every F and k.
+ */
 export function applyPreset(preset: Preset): void {
   Object.assign(settings.params, preset.params);
+  if (preset.Du !== undefined) settings.Du = preset.Du;
+  if (preset.Dv !== undefined) settings.Dv = preset.Dv;
+  if (preset.dt !== undefined) settings.dt = preset.dt;
   settings.sweep = false;
+  resetSimulation();
 }
 
 export function resetSimulation(): void {

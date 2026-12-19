@@ -149,7 +149,7 @@
   }
   .eyebrow {
     margin: 0;
-    font-size: 0.75rem;
+    font-size: 0.85rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--accent);

@@ -46,7 +46,7 @@
     background: transparent;
     color: var(--muted);
     font: inherit;
-    font-size: 0.8rem;
+    font-size: 0.9rem;
     cursor: pointer;
     transition:
       background 120ms,

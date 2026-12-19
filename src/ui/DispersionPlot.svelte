@@ -40,7 +40,7 @@
   const fmt = (v: number) => (Math.abs(v) >= 0.01 || v === 0 ? v.toFixed(2) : v.toExponential(0));
 </script>
 
-<Panel title="Dispersion relation">
+<Panel title="Dispersion relation" blurb="Which wavelengths grow, and the one that wins.">
   {#if plot}
     <svg viewBox="0 0 {W} {H}" role="img" aria-labelledby="dispersion-desc">
       <defs>
@@ -147,11 +147,11 @@
     stroke-dasharray: 5 3;
   }
   .tick {
-    font-size: 10px;
+    font-size: 12px;
     fill: var(--muted);
   }
   .axis {
-    font-size: 10.5px;
+    font-size: 12.5px;
     fill: var(--muted);
     font-family: var(--sans);
   }
@@ -162,7 +162,7 @@
     margin: 8px 0 0;
   }
   .readout dt {
-    font-size: 0.75rem;
+    font-size: 0.85rem;
     color: var(--muted);
     display: flex;
     align-items: center;
@@ -188,7 +188,7 @@
   }
   .caption {
     margin: 10px 0 0;
-    font-size: 0.8rem;
+    font-size: 0.9rem;
     line-height: 1.5;
     color: var(--muted);
   }

@@ -223,7 +223,7 @@
     background: rgba(11, 13, 18, 0.85);
     border: 1px solid var(--border);
     font-family: var(--mono);
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     white-space: nowrap;
     color: var(--measured);
   }
