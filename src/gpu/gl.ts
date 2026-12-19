@@ -139,3 +139,65 @@ export function deleteRenderTarget(gl: WebGL2RenderingContext, t: RenderTarget):
   gl.deleteFramebuffer(t.framebuffer);
   gl.deleteTexture(t.texture);
 }
+
+/**
+ * Reads float pixels back without stalling the pipeline: `start` queues a copy
+ * of the bound framebuffer into a GPU buffer, and `poll` hands it over once the
+ * GPU has caught up, on a later frame. One read in flight at a time.
+ */
+export class AsyncReadback {
+  private buffer: WebGLBuffer | null = null;
+  private fence: WebGLSync | null = null;
+  private length = 0;
+
+  constructor(private readonly gl: WebGL2RenderingContext) {}
+
+  get pending(): boolean {
+    return this.fence !== null;
+  }
+
+  /** Queues a read of the bottom-left width×height RGBA rectangle of the bound framebuffer. */
+  start(width: number, height: number): void {
+    const { gl } = this;
+    this.cancel();
+    this.buffer ??= gl.createBuffer();
+    if (!this.buffer) throw new GLError('Could not allocate GPU resources');
+    this.length = width * height * 4;
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.buffer);
+    // Fresh storage each time: overwriting the old contents makes Chrome drop
+    // the copy it keeps for fast reads, and warn about it on every frame.
+    gl.bufferData(gl.PIXEL_PACK_BUFFER, this.length * 4, gl.STREAM_READ);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.FLOAT, 0);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+  }
+
+  /** The pixels once the GPU has finished the read, else null. Never waits; each read is returned once. */
+  poll(): Float32Array | null {
+    const { gl } = this;
+    const fence = this.fence;
+    if (!fence) return null;
+    const status = gl.clientWaitSync(fence, 0, 0);
+    if (status !== gl.ALREADY_SIGNALED && status !== gl.CONDITION_SATISFIED) return null;
+    const data = new Float32Array(this.length);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.buffer);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, data);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+    gl.deleteSync(fence);
+    this.fence = null;
+    return data;
+  }
+
+  /** Forgets the read in flight. */
+  cancel(): void {
+    if (this.fence) this.gl.deleteSync(this.fence);
+    this.fence = null;
+  }
+
+  dispose(): void {
+    this.cancel();
+    this.gl.deleteBuffer(this.buffer);
+    this.buffer = null;
+  }
+}

@@ -39,14 +39,28 @@
     };
   }
 
-  function measure(s: Simulator) {
-    if (settings.sweep) return;
-    const n = Math.min(ANALYSIS_SIZE, s.gridSize);
-    const field = s.readChannel(settings.channel, n);
-    if (!field) return;
+  function showSpectrum(field: Float32Array, n: number) {
     const spectrum = radialPowerSpectrum(field, n);
     runtime.spectrum = spectrum;
     runtime.measuredK = dominantWavenumber(spectrum);
+  }
+
+  /** Measures right now, waiting for the GPU: fine for single steps while paused. */
+  function measureNow(s: Simulator) {
+    if (settings.sweep) return;
+    const n = Math.min(ANALYSIS_SIZE, s.gridSize);
+    const field = s.readChannel(settings.channel, n);
+    if (field) showSpectrum(field, n);
+  }
+
+  /**
+   * While running: collects a read started on an earlier frame, and every
+   * ANALYSIS_INTERVAL frames starts the next, so the frame never waits on the GPU.
+   */
+  function measureAsync(s: Simulator, frame: number) {
+    const read = s.pollChannelRead(settings.channel);
+    if (read && !settings.sweep) showSpectrum(read.field, read.size);
+    if (frame % ANALYSIS_INTERVAL === 0 && !settings.sweep) s.startChannelRead(ANALYSIS_SIZE);
   }
 
   // Create the GPU simulator once the canvas exists.
@@ -67,7 +81,8 @@
             pixelated: runtime.blowup !== null,
           }),
         analyse: (frame, singleStep) => {
-          if (frame % ANALYSIS_INTERVAL === 0 || singleStep) measure(instance);
+          if (singleStep && !runtime.running) measureNow(instance);
+          else measureAsync(instance, frame);
         },
       });
       return () => {

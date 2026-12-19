@@ -35,6 +35,8 @@ function onsetThreshold(): number {
 export class SimulationLoop<U> {
   /** Step count at the last checkpoint (the last frame that looked healthy). */
   private checkpointSteps = 0;
+  /** Step count of the state the health probe in flight is measuring. */
+  private probeSteps = 0;
 
   constructor(private readonly hooks: LoopHooks<U>) {}
 
@@ -63,11 +65,11 @@ export class SimulationLoop<U> {
       const singleStep = runtime.stepRequests !== handledSteps;
       handledSteps = runtime.stepRequests;
       if (runtime.running && runtime.blowup) runtime.blowup = null; // resumed after a blow-up
-      if (runtime.running || singleStep) {
-        const n = runtime.running ? settings.stepsPerFrame : 1;
+      if (singleStep && !runtime.running) {
+        // One step at a time: waiting for the GPU costs nothing noticeable here.
         const u = this.hooks.uniforms();
-        engine.step(n, u);
-        runtime.steps += n;
+        engine.step(1, u);
+        runtime.steps += 1;
         const health = engine.checkHealth();
         if (health && (!health.finite || health.maxAbs > DIVERGED)) {
           this.catchBlowup(u);
@@ -76,6 +78,24 @@ export class SimulationLoop<U> {
             engine.saveCheckpoint();
             this.checkpointSteps = runtime.steps;
           }
+          analyse?.(++frame, true);
+        }
+      } else if (runtime.running) {
+        // Health arrives a frame or two late, from a probe that copied the state
+        // it measured, so a healthy answer can still become the checkpoint and
+        // the CPU never waits on the GPU.
+        const u = this.hooks.uniforms();
+        const health = engine.pollHealthProbe();
+        if (health && (!health.finite || health.maxAbs > DIVERGED)) {
+          this.catchBlowup(u);
+        } else {
+          if (health && health.maxAbs <= onsetThreshold()) {
+            engine.adoptProbeAsCheckpoint();
+            this.checkpointSteps = this.probeSteps;
+          }
+          engine.step(settings.stepsPerFrame, u);
+          runtime.steps += settings.stepsPerFrame;
+          if (engine.startHealthProbe()) this.probeSteps = runtime.steps;
           analyse?.(++frame, singleStep);
         }
       }

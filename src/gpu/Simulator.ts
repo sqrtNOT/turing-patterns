@@ -120,6 +120,31 @@ export class Simulator extends GridEngine implements SimulationEngine<StepUnifor
     return out;
   }
 
+  /** Side of the corner the pending `startChannelRead` asked for. */
+  private channelReadSize = 0;
+
+  /**
+   * Starts reading the bottom-left `size`×`size` corner back without stalling
+   * the pipeline; collect it with `pollChannelRead` on a later frame. Returns
+   * false if a read is already in flight or floats can't be read back.
+   */
+  startChannelRead(size = this.width): boolean {
+    const m = Math.min(size, this.width);
+    if (!this.startRectRead(m, m)) return false;
+    this.channelReadSize = m;
+    return true;
+  }
+
+  /** One channel of the corner from `startChannelRead`, with its side, once the GPU has it; else null. */
+  pollChannelRead(channel: 0 | 1): { field: Float32Array; size: number } | null {
+    const rgba = this.pollRectRead();
+    if (!rgba) return null;
+    const m = this.channelReadSize;
+    const field = new Float32Array(m * m);
+    for (let i = 0; i < m * m; i++) field[i] = rgba[4 * i + channel];
+    return { field, size: m };
+  }
+
   override dispose(): void {
     this.paintProgram.dispose();
     this.displayProgram.dispose();

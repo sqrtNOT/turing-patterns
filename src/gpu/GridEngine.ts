@@ -1,6 +1,7 @@
 import type { ReactionModel } from '../models';
 import { colormapLut, type ColormapId } from './colormaps';
 import {
+  AsyncReadback,
   chooseFloatFormat,
   createRenderTarget,
   deleteRenderTarget,
@@ -23,6 +24,9 @@ export interface Health {
 export interface SimulationEngine<U> {
   step(count: number, uniforms: U): void;
   checkHealth(): Health | null;
+  startHealthProbe(): boolean;
+  pollHealthProbe(): Health | null;
+  adoptProbeAsCheckpoint(): void;
   saveCheckpoint(): void;
   restoreCheckpoint(): void;
 }
@@ -30,10 +34,22 @@ export interface SimulationEngine<U> {
 /** Side of the coarse grid the health check reduces the state to. */
 const HEALTH_SIZE = 16;
 
+/** Largest |u| or |v| and finiteness from the health pass's per-block statistics. */
+function summariseHealth(data: Float32Array): Health {
+  let maxAbs = 0;
+  let finite = true;
+  for (let i = 0; i < data.length; i += 4) {
+    maxAbs = Math.max(maxAbs, data[i], data[i + 1]);
+    if (data[i + 2] > 0) finite = false;
+  }
+  return { maxAbs, finite };
+}
+
 /**
  * Everything the 2D and 3D simulators share: a WebGL2 context, a pair of
  * float textures that hold the state and take turns being read and written
- * ("ping-pong"), a checkpoint copy, a cheap health check, and a colour LUT.
+ * ("ping-pong"), a checkpoint copy, a cheap health check (blocking, or as an
+ * asynchronous probe that never stalls the frame), and a colour LUT.
  *
  * Subclasses supply the shaders: what a step computes and how state is drawn.
  */
@@ -48,6 +64,15 @@ export abstract class GridEngine {
   private readonly healthProgram: Program;
   private healthTarget: RenderTarget | null = null;
   private checkpointTarget: RenderTarget | null = null;
+  /** Copy of the state a health probe is measuring; becomes the checkpoint if it is healthy. */
+  private probeTarget: RenderTarget | null = null;
+  /** The probe's statistics, read back without waiting for the GPU. */
+  private readonly probeRead: AsyncReadback;
+  /** A rectangle of state on its way back for analysis; see `startRectRead`. */
+  private readonly rectRead: AsyncReadback;
+  /** The last finished probe was healthy enough to adopt; cleared once adopted. */
+  private probeReady = false;
+  private readFloats: boolean | null = null;
   private targets: [RenderTarget, RenderTarget] | null = null;
   private lutId: ColormapId | null = null;
   private current = 0;
@@ -67,6 +92,8 @@ export abstract class GridEngine {
     this.gl = gl;
     this.format = chooseFloatFormat(gl);
     this.healthProgram = new Program(gl, vertexSource, healthSource);
+    this.probeRead = new AsyncReadback(gl);
+    this.rectRead = new AsyncReadback(gl);
     const vao = gl.createVertexArray();
     const lut = gl.createTexture();
     const sampler = gl.createSampler();
@@ -96,12 +123,16 @@ export abstract class GridEngine {
     if (width !== this.width || height !== this.height || !this.targets) {
       this.targets?.forEach((t) => deleteRenderTarget(gl, t));
       if (this.checkpointTarget) deleteRenderTarget(gl, this.checkpointTarget);
+      if (this.probeTarget) deleteRenderTarget(gl, this.probeTarget);
       const make = () => createRenderTarget(gl, this.format, width, height, null);
       this.targets = [make(), make()];
       this.checkpointTarget = make();
+      this.probeTarget = make();
       this.width = width;
       this.height = height;
     }
+    this.cancelHealthProbe();
+    this.rectRead.cancel();
     this.current = 0;
     gl.bindTexture(gl.TEXTURE_2D, this.targets[0].texture);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RGBA, gl.FLOAT, data);
@@ -164,8 +195,9 @@ export abstract class GridEngine {
     if (this.targets && this.checkpointTarget) this.blit(this.targets[this.current], this.checkpointTarget);
   }
 
-  /** Replaces the current state with the last checkpoint. */
+  /** Replaces the current state with the last checkpoint, dropping any probe of the state it replaces. */
   restoreCheckpoint(): void {
+    this.cancelHealthProbe();
     if (this.targets && this.checkpointTarget) this.blit(this.checkpointTarget, this.targets[this.current]);
   }
 
@@ -178,20 +210,21 @@ export abstract class GridEngine {
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
   }
 
+  /**
+   * Whether float state can be read back. Asked once, since getParameter can
+   * itself stall; the answer depends on the bound framebuffer, so call it with
+   * a float target bound.
+   */
   private get canReadFloats(): boolean {
     const { gl } = this;
-    return gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) === gl.FLOAT || this.format.label === 'float32';
+    this.readFloats ??=
+      gl.getParameter(gl.IMPLEMENTATION_COLOR_READ_TYPE) === gl.FLOAT || this.format.label === 'float32';
+    return this.readFloats;
   }
 
-  /**
-   * Largest magnitude anywhere in the state, and whether everything is finite.
-   * Reduces the state to a 16×16 grid on the GPU and reads back only that,
-   * so it is cheap enough to run every frame. Returns null if this device
-   * cannot read float textures back.
-   */
-  checkHealth(): Health | null {
+  /** Reduces the current state to HEALTH_SIZE² blocks, leaving the health target bound for reading. */
+  private drawHealth(): void {
     const { gl } = this;
-    if (!this.targets) return null;
     this.healthTarget ??= createRenderTarget(gl, this.format, HEALTH_SIZE, HEALTH_SIZE, null);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.healthTarget.framebuffer);
     gl.viewport(0, 0, HEALTH_SIZE, HEALTH_SIZE);
@@ -202,6 +235,19 @@ export abstract class GridEngine {
       .int('u_state', 0)
       .ivec2('u_block', Math.ceil(this.width / HEALTH_SIZE), Math.ceil(this.height / HEALTH_SIZE));
     this.drawFullscreen();
+  }
+
+  /**
+   * Largest magnitude anywhere in the state, and whether everything is finite,
+   * right now. Waits for the GPU to finish everything queued, so use it only
+   * where that doesn't matter (single steps, replaying a blow-up); the frame
+   * loop uses the probe below. Returns null if this device cannot read float
+   * textures back.
+   */
+  checkHealth(): Health | null {
+    const { gl } = this;
+    if (!this.targets) return null;
+    this.drawHealth();
     if (!this.canReadFloats) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       return null;
@@ -209,13 +255,57 @@ export abstract class GridEngine {
     const data = new Float32Array(HEALTH_SIZE * HEALTH_SIZE * 4);
     gl.readPixels(0, 0, HEALTH_SIZE, HEALTH_SIZE, gl.RGBA, gl.FLOAT, data);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    let maxAbs = 0;
-    let finite = true;
-    for (let i = 0; i < data.length; i += 4) {
-      maxAbs = Math.max(maxAbs, data[i], data[i + 1]);
-      if (data[i + 2] > 0) finite = false;
+    return summariseHealth(data);
+  }
+
+  /**
+   * Starts a health check of the current state without waiting for it, and
+   * copies that state aside so it can become the checkpoint if it turns out
+   * healthy. The answer comes from `pollHealthProbe` on a later frame.
+   * Returns false (and does nothing) if a probe is already in flight or this
+   * device cannot read floats back.
+   */
+  startHealthProbe(): boolean {
+    const { gl } = this;
+    if (this.probeRead.pending || !this.targets || !this.probeTarget || this.readFloats === false) return false;
+    this.probeReady = false;
+    this.blit(this.targets[this.current], this.probeTarget);
+    this.drawHealth();
+    if (!this.canReadFloats) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return false;
     }
-    return { maxAbs, finite };
+    this.probeRead.start(HEALTH_SIZE, HEALTH_SIZE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return true;
+  }
+
+  /**
+   * The result of the probe in flight once the GPU has finished it, else null
+   * (still running, or no probe). Never waits. Each result is returned once.
+   */
+  pollHealthProbe(): Health | null {
+    const data = this.probeRead.poll();
+    if (!data) return null;
+    this.probeReady = true;
+    return summariseHealth(data);
+  }
+
+  /**
+   * Makes the state the last finished probe measured the checkpoint. Swaps
+   * textures rather than copying. Does nothing if that probe was cancelled or
+   * already adopted.
+   */
+  adoptProbeAsCheckpoint(): void {
+    if (!this.probeReady || !this.probeTarget || !this.checkpointTarget) return;
+    [this.checkpointTarget, this.probeTarget] = [this.probeTarget, this.checkpointTarget];
+    this.probeReady = false;
+  }
+
+  /** Drops the probe in flight, whose copy no longer belongs to the current run. */
+  private cancelHealthProbe(): void {
+    this.probeRead.cancel();
+    this.probeReady = false;
   }
 
   /**
@@ -237,11 +327,33 @@ export abstract class GridEngine {
     return rgba;
   }
 
+  /**
+   * Starts copying the RGBA state in the rectangle at the origin back to the
+   * CPU without waiting; `pollRectRead` returns it on a later frame. Returns
+   * false if a read is already in flight or this device can't read floats back.
+   */
+  protected startRectRead(width: number, height: number): boolean {
+    const { gl } = this;
+    if (!this.targets || this.rectRead.pending) return false;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.targets[this.current].framebuffer);
+    if (this.canReadFloats) this.rectRead.start(width, height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return this.rectRead.pending;
+  }
+
+  /** The rectangle from `startRectRead` once the GPU has finished, else null. Never waits. */
+  protected pollRectRead(): Float32Array | null {
+    return this.rectRead.poll();
+  }
+
   dispose(): void {
     const { gl } = this;
     this.targets?.forEach((t) => deleteRenderTarget(gl, t));
     if (this.checkpointTarget) deleteRenderTarget(gl, this.checkpointTarget);
+    if (this.probeTarget) deleteRenderTarget(gl, this.probeTarget);
     if (this.healthTarget) deleteRenderTarget(gl, this.healthTarget);
+    this.probeRead.dispose();
+    this.rectRead.dispose();
     this.stepProgram?.dispose();
     this.healthProgram.dispose();
     gl.deleteSampler(this.nearestSampler);

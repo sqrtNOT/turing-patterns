@@ -80,6 +80,9 @@ are all derived from it, so adding a model means writing one file and registerin
 is another pass over the same ping-pong pair. Display maps one channel through a 256-entry
 colour lookup texture. `GridEngine` holds everything the 2D and 3D simulators share (ping-pong
 targets, checkpoints, the health check, the colour LUT); each subclass adds its own shaders.
+Nothing in the running loop waits on the GPU: the blow-up check and the FFT's copy of the state
+come back through a pixel buffer and a fence a frame or two later (`AsyncReadback`), and the
+health probe copies the state it measures so a healthy answer can still become the checkpoint.
 
 **3D.** An n³ grid is stored as an atlas of n×n slices in one 2D texture, so a 3D step is still a
 single full-screen pass. Each texel holds (u, v, sdf, 1), where `sdf` is the signed distance to the
