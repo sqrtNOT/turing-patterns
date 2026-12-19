@@ -5,7 +5,7 @@
   import { getModel, packParams } from '../models';
   import { builtinDomain, meshDomain, type Domain } from '../sim/domain';
   import { createVolumeState, raycastVolume, volumeLayout } from '../sim/volume';
-  import { runtime, settings, uploads } from '../state.svelte';
+  import { runtime, settings, touchTools, uploads } from '../state.svelte';
   import CanvasFrame, { fitCanvas } from './CanvasFrame.svelte';
   import { SimulationLoop } from './simulationLoop';
 
@@ -100,7 +100,7 @@
     return () => el.removeEventListener('wheel', onwheel);
   });
 
-  // ── Pointer: drag to orbit, Shift-drag to paint, Alt- or right-drag to erase ──
+  // ── Pointer: drag to orbit, Shift-drag to paint, Alt- or right-drag to erase (touch: the tool switch) ──
   type Gesture = 'orbit' | 'paint' | 'erase';
   let gesture: Gesture | null = $state(null);
   let lastPointer: [number, number] = [0, 0];
@@ -142,7 +142,12 @@
   }
 
   function onpointerdown(e: PointerEvent) {
-    gesture = e.button === 2 || e.altKey ? 'erase' : e.shiftKey ? 'paint' : 'orbit';
+    if (e.pointerType === 'touch') {
+      const tool = touchTools.volume;
+      gesture = tool === 'rotate' ? 'orbit' : tool === 'add' ? 'paint' : 'erase';
+    } else {
+      gesture = e.button === 2 || e.altKey ? 'erase' : e.shiftKey ? 'paint' : 'orbit';
+    }
     lastPointer = [e.clientX, e.clientY];
     lastVoxel = null;
     canvas.setPointerCapture(e.pointerId);

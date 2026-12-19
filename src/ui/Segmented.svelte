@@ -32,6 +32,7 @@
 <style>
   .segmented {
     display: flex;
+    flex-wrap: wrap; /* if the labels don't fit on one row, whole buttons move down instead of names breaking */
     padding: 3px;
     gap: 3px;
     background: var(--bg);
@@ -39,8 +40,10 @@
     border-radius: 8px;
   }
   button {
-    flex: 1;
+    flex: 1 1 0;
+    min-width: max-content; /* never break inside a label such as Gray–Scott */
     padding: 6px 8px;
+    white-space: nowrap;
     border: 0;
     border-radius: 6px;
     background: transparent;

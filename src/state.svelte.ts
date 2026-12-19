@@ -3,12 +3,19 @@
  * goes into the shareable URL); `runtime` is transient status from the
  * simulation loop.
  */
-import type { RadialSpectrum } from './analysis/fft';
-import { getModel, type Preset } from './models';
-import { decodeSettings, defaultSettings, type Dimension, type Settings } from './settings';
-import type { Triangles } from './sim/mesh';
+import type { RadialSpectrum } from "./analysis/fft";
+import { getModel, type Preset } from "./models";
+import {
+  decodeSettings,
+  defaultSettings,
+  type Dimension,
+  type Settings,
+} from "./settings";
+import type { Triangles } from "./sim/mesh";
 
-export const settings: Settings = $state(decodeSettings(location.hash) ?? defaultSettings());
+export const settings: Settings = $state(
+  decodeSettings(location.hash) ?? defaultSettings(),
+);
 
 export const runtime = $state({
   running: true,
@@ -38,12 +45,31 @@ export interface UploadedMesh {
   readonly triangles: Triangles;
 }
 
+/** Touchscreens have no right button or modifier keys, so touch input follows these tool switches instead. */
+export const touchTools = $state({
+  plane: "add" as "add" | "erase",
+  volume: "rotate" as "rotate" | "add" | "erase",
+});
+
+/** True when the main input is a finger, which is when the tool switches are shown. */
+export const coarsePointer =
+  typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+
 /** The uploaded mesh, if any; kept out of `settings` because it can't go in a URL. */
 export const uploads = $state({ mesh: null as UploadedMesh | null });
 
 /** Switches model or dimension, resetting the model's settings but keeping view preferences. */
 function switchTo(id: string, dimension: Dimension): void {
-  const { gridSize, colormap, stencil, boundary, brushRadius, shape, volumeSize, cut } = settings;
+  const {
+    gridSize,
+    colormap,
+    stencil,
+    boundary,
+    brushRadius,
+    shape,
+    volumeSize,
+    cut,
+  } = settings;
   Object.assign(settings, defaultSettings(getModel(id), dimension), {
     gridSize,
     colormap,

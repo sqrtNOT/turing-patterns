@@ -78,7 +78,7 @@
     <dl class="readout" id="dispersion-desc">
       <div>
         <dt><span class="swatch peak-swatch"></span>Predicted wavelength</dt>
-        <dd>{unstable ? `${wavelength(plot.curve.fastestK).toFixed(1)} cells` : '—'}</dd>
+        <dd>{unstable ? `${wavelength(plot.curve.fastestK).toFixed(1)} cells` : '-'}</dd>
       </div>
       <div>
         <dt><span class="swatch measured-swatch"></span>Measured (FFT)</dt>
@@ -88,7 +88,7 @@
           {:else if settings.sweep}
             off during sweep
           {:else}
-            {runtime.measuredK ? `${wavelength(runtime.measuredK).toFixed(1)} cells` : '—'}
+            {runtime.measuredK ? `${wavelength(runtime.measuredK).toFixed(1)} cells` : '-'}
           {/if}
         </dd>
       </div>

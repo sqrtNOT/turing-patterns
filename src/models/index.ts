@@ -9,6 +9,9 @@ export type { Mat2, ParamSpec, Preset, ReactionModel, Vec2 } from './types';
 /** Every model the app knows about. Adding one here is all it takes to ship it. */
 export const MODELS: readonly ReactionModel[] = [grayScott, schnakenberg, giererMeinhardt];
 
+/** What a first visit opens on: Schnakenberg grows a true Turing pattern from noise, so the theory panels have something to show. */
+export const DEFAULT_MODEL: ReactionModel = schnakenberg;
+
 export function getModel(id: string): ReactionModel {
   return MODELS.find((m) => m.id === id) ?? MODELS[0];
 }

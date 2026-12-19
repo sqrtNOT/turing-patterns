@@ -4,7 +4,7 @@
  * can be unit-tested; the reactive store lives in `state.svelte.ts`.
  */
 import type { Boundary, Stencil } from './analysis/numerics';
-import { COMMON_PARAMS, getModel, MODELS, paramSpec, type ParamSpec, type ReactionModel } from './models';
+import { COMMON_PARAMS, DEFAULT_MODEL, getModel, MODELS, paramSpec, type ParamSpec, type ReactionModel } from './models';
 import { COLORMAP_IDS, type ColormapId } from './gpu/colormaps';
 import { BUILTIN_SHAPES, type ShapeId } from './sim/shapes';
 
@@ -53,7 +53,7 @@ export function fullSweepRange(model: ReactionModel): [number, number, number, n
 export const modelDefaults = (model: ReactionModel, dimension: Dimension) =>
   dimension === '3d' ? model.volumeDefaults : model.defaults;
 
-export function defaultSettings(model: ReactionModel = MODELS[0], dimension: Dimension = '2d'): Settings {
+export function defaultSettings(model: ReactionModel = DEFAULT_MODEL, dimension: Dimension = '2d'): Settings {
   const defaults = modelDefaults(model, dimension);
   return {
     dimension,

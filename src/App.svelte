@@ -1,12 +1,13 @@
 <script lang="ts">
   import Explainer from './content/Explainer.svelte';
   import { decodeSettings, encodeSettings } from './settings';
-  import { resetSimulation, runtime, settings } from './state.svelte';
+  import { coarsePointer, resetSimulation, runtime, settings, touchTools } from './state.svelte';
   import ControlPanel from './ui/ControlPanel.svelte';
   import DispersionPlot from './ui/DispersionPlot.svelte';
   import MathPanel from './ui/MathPanel.svelte';
   import ParameterMap from './ui/ParameterMap.svelte';
   import SelfTest from './ui/SelfTest.svelte';
+  import Segmented from './ui/Segmented.svelte';
   import SettingsPanels from './ui/SettingsPanels.svelte';
   import SimCanvas from './ui/SimCanvas.svelte';
   import Toolbar from './ui/Toolbar.svelte';
@@ -64,16 +65,44 @@
         {#await loadVolumeCanvas() then { default: VolumeCanvas }}
           <VolumeCanvas />
         {/await}
-        <p class="hint">
-          Drag to rotate · scroll to zoom · <kbd>Shift</kbd>-drag to add chemical · <kbd>Alt</kbd>- or right-drag to
-          erase · double-click to reset the view · <kbd>Space</kbd> play/pause · <kbd>R</kbd> reset
-        </p>
+        {#if coarsePointer}
+          <div class="touch-tools">
+            <Segmented
+              label="What dragging does"
+              options={[
+                { value: 'rotate', label: 'Rotate' },
+                { value: 'add', label: 'Add' },
+                { value: 'erase', label: 'Erase' },
+              ]}
+              bind:value={touchTools.volume}
+            />
+            <p class="hint">Drag to {touchTools.volume === 'rotate' ? 'rotate the shape' : touchTools.volume === 'add' ? 'add chemical' : 'erase'}</p>
+          </div>
+        {:else}
+          <p class="hint">
+            Drag to rotate · scroll to zoom · <kbd>Shift</kbd>-drag to add chemical · <kbd>Alt</kbd>- or right-drag to
+            erase · double-click to reset the view · <kbd>Space</kbd> play/pause · <kbd>R</kbd> reset
+          </p>
+        {/if}
       {:else}
         <SimCanvas />
-        <p class="hint">
-          Drag to add chemical · right-drag or <kbd>Shift</kbd> to erase · <kbd>Space</kbd> play/pause ·
-          <kbd>R</kbd> reset · <kbd>.</kbd> step
-        </p>
+        {#if coarsePointer}
+          <div class="touch-tools">
+            <Segmented
+              label="What dragging does"
+              options={[
+                { value: 'add', label: 'Add chemical' },
+                { value: 'erase', label: 'Erase' },
+              ]}
+              bind:value={touchTools.plane}
+            />
+          </div>
+        {:else}
+          <p class="hint">
+            Drag to add chemical · right-drag or <kbd>Shift</kbd> to erase · <kbd>Space</kbd> play/pause ·
+            <kbd>R</kbd> reset · <kbd>.</kbd> step
+          </p>
+        {/if}
       {/if}
     </section>
     <div class="panels">
@@ -93,7 +122,10 @@
 
   <footer>
     <SelfTest />
-    <p>Built with TypeScript, Svelte and raw WebGL2.</p>
+    <p>
+      <a href="https://sqrtnot.github.io/">sqrtNOT</a> ·
+      <a href="https://github.com/sqrtNOT/turing-patterns">source</a> · built with TypeScript, Svelte and raw WebGL2
+    </p>
   </footer>
 </div>
 
@@ -152,6 +184,9 @@
     position: sticky;
     top: 16px;
     min-width: 0;
+  }
+  .touch-tools {
+    margin-top: 8px;
   }
   .hint {
     margin: 8px 0 0;

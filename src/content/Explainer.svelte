@@ -86,8 +86,8 @@
     <p>
       The linear theory makes this precise. A pattern running around a tube of radius <Katex tex="r" /> with no flux
       through its wall has wavenumber at least <Katex tex={String.raw`k \approx 1.84 / r`} />. If that is beyond the top of
-      the unstable band, <Katex tex={String.raw`k_{\max}`} /> in the dispersion plot, nothing around the tube can grow and
-      only rings along it remain: rings need <Katex tex={String.raw`r < 1.84 / k_{\max}`} />. A narrow band, close to the
+      the unstable band, <Katex tex={String.raw`k_{+}`} /> in the dispersion plot, nothing around the tube can grow and
+      only rings along it remain: rings need <Katex tex={String.raw`r < 1.84 / k_{+}`} />. A narrow band, close to the
       Turing threshold, makes the switch sharp. The cat's 3D settings put it at about 0.18 wavelengths, a radius of about
       4 voxels, and measuring the simulated tail shows clean rings toward its tip, where it is that thin, and spots
       where it widens into the body.

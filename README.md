@@ -9,7 +9,7 @@ Tune the chemistry in real time, paint with the cursor, and watch linear stabili
 *One set of Gierer–Meinhardt parameters, run through the volume of a cat: the body has room for spots,
 the thin legs and tail only for bands. Rendered by the app's 3D mode.*
 
-<!-- TODO: add a link to the live GitHub Pages deployment. -->
+**Try it:** https://sqrtnot.github.io/turing-patterns/ - write-up on [my portfolio](https://sqrtnot.github.io/turing-patterns.html)
 
 ## Features
 
@@ -23,7 +23,7 @@ the thin legs and tail only for bands. Rendered by the app's 3D mode.*
   an `.obj`/`.stl` (processed locally, never uploaded). With one set of Gierer–Meinhardt parameters
   the cat's body spots while the thin end of its tapering tail gets rings: Murray's explanation of
   why spotted animals so often have ringed tails. The switch happens where the tail's radius drops
-  below 1.84 / k_max, as linear theory predicts; a unit test checks the cat's tail and body against that. Orbit, zoom, slice the
+  below 1.84 / k₊ (k₊ is the top of the unstable band), as linear theory predicts; a unit test checks the cat's tail and body against that. Orbit, zoom, slice the
   shape open with a cut plane, and paint chemical directly onto it.
 - **Paint and erase** chemical with the mouse or touch.
 - **Parameter map** coloured by linear stability regime (Turing, stable, oscillatory, saddle), with

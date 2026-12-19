@@ -4,7 +4,7 @@
   import { Simulator, type StepUniforms } from '../gpu/Simulator';
   import { getModel, packParams, paramIndex, paramSpec } from '../models';
   import { createInitialState } from '../sim/initialState';
-  import { runtime, settings } from '../state.svelte';
+  import { runtime, settings, touchTools } from '../state.svelte';
   import CanvasFrame, { fitCanvas } from './CanvasFrame.svelte';
   import { SimulationLoop } from './simulationLoop';
 
@@ -142,7 +142,7 @@
 
   function onpointerdown(e: PointerEvent) {
     painting = true;
-    erasing = e.button === 2 || e.shiftKey || e.altKey;
+    erasing = e.pointerType === 'touch' ? touchTools.plane === 'erase' : e.button === 2 || e.shiftKey || e.altKey;
     last = null;
     canvas.setPointerCapture(e.pointerId);
     paintTo(e);
