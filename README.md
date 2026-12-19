@@ -4,13 +4,19 @@ An interactive, GPU-accelerated explorer for Turing patterns and the mathematics
 Tune the chemistry in real time, paint with the cursor, and watch linear stability theory predict
 (and sometimes fail to predict) the patterns that emerge.
 
-<!-- TODO: add a GIF of the app and a link to the live GitHub Pages deployment. -->
+![A cat simulated with the Gierer–Meinhardt model: round spots on its body, bands on its legs, and rings toward the tip of its tail](docs/cat.png)
+
+*One set of Gierer–Meinhardt parameters, run through the volume of a cat: the body has room for spots,
+the thin legs and tail only for bands. Rendered by the app's 3D mode.*
+
+<!-- TODO: add a link to the live GitHub Pages deployment. -->
 
 ## Features
 
 - **Real-time simulation** of two-species reaction–diffusion on a 128²–1024² grid, in raw WebGL2.
 - **Three models:** Gray–Scott, Schnakenberg and Gierer–Meinhardt (with saturation), each with
-  presets that say what to expect and suggest an experiment to try. The claims those notes make are
+  presets that say what to expect and suggest an experiment to try, and 3D presets where shape
+  changes the story (spots, rings, bands or a plain coat on the cat). The claims those notes make are
   unit-tested against the linear theory.
 - **Every parameter is live.** Sliders feed shader uniforms directly, so changes apply mid-simulation.
 - **3D shapes and your own meshes.** Run any model inside a cube, sphere, torus or a cat, or upload
