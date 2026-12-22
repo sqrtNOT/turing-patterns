@@ -89,13 +89,13 @@
       the unstable band, <Katex tex={String.raw`k_{+}`} /> in the dispersion plot, nothing around the tube can grow and
       only rings along it remain: rings need <Katex tex={String.raw`r < 1.84 / k_{+}`} />. A narrow band, close to the
       Turing threshold, makes the switch sharp. The cat's 3D settings put it at about 0.18 wavelengths, a radius of about
-      4 voxels, and measuring the simulated tail shows clean rings toward its tip, where it is that thin, and spots
-      where it widens into the body.
+      4 voxels. The cat's tail is thinner than that from base to tip, and the simulation rings it all along while the
+      body, about two wavelengths thick, breaks into spots.
     </p>
     <p>
       Switch to <em>3D shape</em> and pick the cat to watch it happen: with Gierer–Meinhardt and one set of parameters,
-      its body spots while the thin end of its tail rings, and so do its slender lower legs. You can upload your own <code>.obj</code> or
-      <code>.stl</code> mesh to try other animals. One simplification: here the chemicals diffuse through the whole
+      its body and head spot while its tail rings from base to tip. You can open your own 3D model (OBJ, STL, PLY or
+      glTF) to try other animals. One simplification: here the chemicals diffuse through the whole
       volume of the shape, whereas real coat patterns are laid down in a thin layer of skin. For shapes like tails and
       legs the conclusion is the same, because what matters is the cross-section compared with the wavelength.
     </p>

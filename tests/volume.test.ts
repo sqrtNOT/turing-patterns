@@ -54,7 +54,7 @@ describe('shapes', () => {
     expect(fillFraction(shapeSdf('sphere', n))).toBeCloseTo((4 / 3) * Math.PI * 0.44 ** 3, 1);
   });
 
-  it('sizes the cat so its body has room for spots and its tail tip only for rings', () => {
+  it('sizes the cat so its body has room for spots and its tail only for rings', () => {
     // Linear theory for the 3D Gierer–Meinhardt defaults: a tube admits an
     // unstable mode around its circumference only if its radius exceeds
     // 1.84 / k_max (the first no-flux mode of a disc has k·r ≈ 1.84).
@@ -80,16 +80,23 @@ describe('shapes', () => {
           for (let x = cx - 2; x <= cx + 2; x++) deepest = Math.max(deepest, -sdf[voxelIndex(n, x, y, z)]);
       return deepest;
     };
-    expect(depth(-0.205, -0.221, -0.041)).toBeGreaterThan(ringRadius); // tail base: spots fit
-    expect(depth(-0.33, -0.418, -0.19)).toBeLessThan(ringRadius); // tail tip: only rings
-    // The Small spots preset halves the wavelength, so spots fit down the lower tail.
+    // The tail, from where it leaves the body to near its tip, is too thin for
+    // any mode around it, so it rings all along. With the Small spots preset's
+    // halved wavelength, a mode around it does fit.
     const small = presetsFor(model, '3d').find((x) => x.name === 'Small spots')!;
     const smallBand = analyzeTuring(model.jacobian(model.steadyState(p)!, p), small.Du!, small.Dv!).band!;
-    expect(depth(-0.25, -0.39, -0.1)).toBeLessThan(ringRadius);
-    expect(depth(-0.25, -0.39, -0.1)).toBeGreaterThan(1.84 / smallBand[1]);
+    const tail: [number, number, number][] = [
+      [-0.32, -0.02, -0.125], // base
+      [-0.459, 0.139, -0.164], // middle
+      [-0.42, 0.36, -0.098], // near the tip
+    ];
+    for (const point of tail) {
+      expect(depth(...point)).toBeLessThan(ringRadius);
+      expect(depth(...point)).toBeGreaterThan(1.84 / smallBand[1]);
+    }
     // Body: spots in every direction. Distances are clamped, so count its
     // thickness side to side, its thinnest direction, through the middle.
-    const [cx, cy] = [-0.016, -0.049].map((c) => Math.floor(c * (n - 6) + n / 2));
+    const [cx, cy] = [-0.033, -0.172].map((c) => Math.floor(c * (n - 6) + n / 2));
     let thickness = 0;
     for (let z = 0; z < n; z++) if (sdf[voxelIndex(n, cx, cy, z)] < 0) thickness++;
     expect(thickness).toBeGreaterThan(1.5 * wavelength);

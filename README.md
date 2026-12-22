@@ -4,10 +4,10 @@ An interactive, GPU-accelerated explorer for Turing patterns and the mathematics
 Tune the chemistry in real time, paint with the cursor, and watch linear stability theory predict
 (and sometimes fail to predict) the patterns that emerge.
 
-![A cat simulated with the Gierer–Meinhardt model: round spots on its body, bands on its legs, and rings toward the tip of its tail](docs/cat.png)
+![A cat simulated with the Gierer–Meinhardt model: round spots on its body and head, and rings all along its thin, curled tail](docs/cat.png)
 
 *One set of Gierer–Meinhardt parameters, run through the volume of a cat: the body has room for spots,
-the thin legs and tail only for bands. Rendered by the app's 3D mode.*
+the thin tail only for rings. Rendered by the app's 3D mode.*
 
 **Try it:** https://sqrtnot.github.io/turing-patterns/ - write-up on [my portfolio](https://sqrtnot.github.io/turing-patterns.html)
 
@@ -24,10 +24,10 @@ the thin legs and tail only for bands. Rendered by the app's 3D mode.*
 - **Every parameter is live.** Sliders feed shader uniforms directly, so changes apply mid-simulation.
 - **3D shapes and your own meshes.** Run any model inside a cube, sphere, torus or a cat, or open
   your own model (OBJ, STL, PLY or glTF; pick it or drop it on the view). It is read in the browser
-  and never leaves it. With one set of Gierer–Meinhardt parameters the cat's body spots while the
-  thin end of its tapering tail gets rings: Murray's explanation of why spotted animals so often have
-  ringed tails. The switch happens where the tail's radius drops below 1.84 / k₊ (k₊ is the top of
-  the unstable band), as linear theory predicts; a unit test checks the cat's tail and body against
+  and never leaves it. With one set of Gierer–Meinhardt parameters the cat's body and head spot
+  while its thin tail rings from base to tip: Murray's explanation of why spotted animals so often
+  have ringed tails. The tail rings because its radius is below 1.84 / k₊ (k₊ is the top of the
+  unstable band), as linear theory predicts; a unit test checks the cat's tail and body against
   that. Orbit, zoom, slice the shape open with a cut plane, and paint chemical directly onto it.
 - **Paint and erase** chemical with the mouse or touch.
 - **Parameter map** coloured by linear stability regime (Turing, stable, oscillatory, saddle), with
@@ -73,7 +73,7 @@ src/
 tests/         Vitest suites for everything in analysis/, sim/, models/ and settings
 e2e/           Playwright tests of the running app, and reference images of known patterns
 tools/
-  generate-mesh/  Local text → 3D mesh generator (Python, FLUX.1-schnell + TripoSR) that made the cat
+  generate-mesh/  Local text → 3D mesh generators (Python): anime SDXL + Hunyuan3D 2.1 made the cat
 ```
 
 **One source of truth per model.** A `ReactionModel` object (`src/models/types.ts`) holds a model's
@@ -96,7 +96,8 @@ health probe copies the state it measures so a healthy answer can still become t
 single full-screen pass. Each texel holds (u, v, sdf, 1), where `sdf` is the signed distance to the
 domain's surface. Voxels outside are frozen, and outside neighbours are replaced by the voxel itself,
 giving a no-flux boundary on any shape. The cube, sphere and torus are analytic SDFs; the cat is a
-bundled mesh, made from a text prompt on a local GPU with `tools/generate-mesh` (see its README).
+bundled mesh, made from a text prompt on a local GPU with `tools/generate-mesh` (see its README for
+how, and for the licences of the models that made it).
 It and uploaded meshes are
 voxelised by casting rays along all three axes (crossing parity or non-zero winding, then a 2-of-3
 vote, so holes and overlapping parts don't break it) and turned into an SDF with a Felzenszwalb

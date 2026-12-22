@@ -1,16 +1,88 @@
 # generate-mesh
 
 Makes a 3D mesh from a text prompt, entirely on your own machine, for the app's
-3D mode (load the result with **Upload a mesh**).
+3D mode (open the result with **Open your own 3D model…**). There are two pipelines:
 
 ```
-prompt ──FLUX.1-schnell──▶ picture ──cut out──▶ TripoSR ──▶ mesh.obj
+hunyuan.py    prompt ──anime SDXL──▶ picture ──BiRefNet──▶ cut-out ──Hunyuan3D 2.1──▶ mesh.obj
+generate.py   prompt ──FLUX.1-schnell──▶ picture ──cut out──▶ TripoSR ──▶ mesh.obj
 ```
 
-This is a developer tool, not part of the web app: the models are tens of
-gigabytes and need a desktop GPU, so the deployed site never runs them.
+`hunyuan.py` made the app's cat. Hunyuan3D 2.1 builds a much better shape from
+one picture than TripoSR (round paws, a clean thin tail, legs it cannot see
+guessed sensibly), and an anime model draws the cute, chunky-headed cat the
+app wanted. `generate.py` needs nothing but downloads with open licences.
 
-## Setup
+These are developer tools, not part of the web app: the models are gigabytes
+and need a desktop GPU, so the deployed site never runs them.
+
+## hunyuan.py
+
+It runs ComfyUI's code as a library (no server), so you need:
+
+- a [ComfyUI](https://github.com/comfyanonymous/ComfyUI) checkout, given with
+  `--comfy` or `$COMFYUI`, recent enough to have `comfy_extras/nodes_hunyuan3d.py`;
+- a Python with ComfyUI's requirements plus `transformers`, `timm`, `kornia`,
+  `einops`, `scikit-image` and `trimesh` (any ComfyUI or Stable Diffusion
+  WebUI environment usually has most of them);
+- an SDXL checkpoint for the picture: the cat used
+  WAI-Illustrious-SDXL v15, but any anime SDXL model will do;
+- ComfyUI's single-file Hunyuan3D 2.1 checkpoint (`hunyuan_3d_v2.1.safetensors`, which
+  bundles the image encoder and the shape decoder);
+- BiRefNet for the cut-out, which downloads into the Hugging Face cache on first
+  use. It runs code from its repository, so the script pins it to a reviewed
+  revision; set `HF_HUB_OFFLINE=1` once it is cached.
+
+Each step needs about 14 GB of GPU memory at most. Each is its own command, so a
+bad picture or cut-out can be redone without re-running the rest:
+
+```bash
+PY=/path/to/comfy-env/bin/python
+export COMFYUI=/path/to/ComfyUI
+$PY hunyuan.py draw "solo, no humans, (a single cat:1.2), animal focus, cute, kawaii, full body, \
+standing, from side, profile, facing left, looking at viewer, very long tail, tail raised, \
+curved tail, big head, big round eyes, round face, chubby body, big round paws, white fur, \
+simple background, white background, soft shading, figurine" \
+    --checkpoint waiIllustriousSDXL_v150.safetensors --seeds 13 -o out/anime-cat
+$PY hunyuan.py cutout out/anime-cat/seed013.png -o out/anime-cat/cut
+$PY hunyuan.py mesh out/anime-cat/cut/seed013.png --checkpoint hunyuan_3d_v2.1.safetensors \
+    -o out/anime-cat/cat.obj
+```
+
+That is how the app's cat (`src/assets/cat.obj`) was made: seed 13 was the
+best of the eight tried (`--seeds 11-18`). Ask for the animal side on, facing left, on white:
+the mesh then comes out facing +x, y up, centred in a unit box. White fur keeps
+the drawing free of markings that Hunyuan3D might model as bumps. Look at all
+the seeds' pictures and cut-outs before meshing; the one with the thinnest,
+longest tail rings best in the app.
+
+`mesh` saves Hunyuan3D's 385³ occupancy grid next to the mesh, and `remesh`
+turns a saved grid into a mesh of another size without the GPU. The defaults
+(`--downsample 3 --step 3`) average 3³ blocks, smooth, and take every third
+voxel in marching cubes, giving about 7,000 triangles (200 KB, 52 KB gzipped),
+still finer than the app's 128³ grid can tell apart.
+
+Rerunning gives a cat very like the bundled one, not the same file: the GPU's
+sampling isn't bit-for-bit repeatable, and the diffusion model magnifies tiny
+differences. The committed mesh is the reference.
+
+If you run it through a job queue that starts a clean environment (such as
+`gpu run`), pass the variables inside the job, e.g.
+`gpu run … -- env HF_HUB_OFFLINE=1 COMFYUI=… $PY hunyuan.py …`.
+
+### Licences
+
+- **Hunyuan3D 2.1:** the Tencent Hunyuan 3D 2.1 Community License. It does
+  not cover use in the European Union, the United Kingdom or South Korea.
+  Read it before reusing the cat mesh, which is its output.
+- **BiRefNet:** MIT.
+- **WAI-Illustrious-SDXL:** a community fine-tune of Illustrious-XL; check its
+  model page for the current terms before reusing the picture or the mesh
+  commercially.
+
+## generate.py
+
+### Setup
 
 You need Python 3.10 or newer and a GPU with about 24 GB of memory (NVIDIA with
 CUDA, or AMD with ROCm). Install the PyTorch build for your GPU first, then the rest:
@@ -45,7 +117,7 @@ These download on first run, then stay in the Hugging Face cache:
 | T5 text encoder, 8-bit | 5.1 GB |
 | TripoSR (MIT) | 1.7 GB |
 
-## Use
+### Use
 
 ```bash
 .venv/bin/python generate.py "a cat" -o out/cat.obj
@@ -58,30 +130,10 @@ The picture FLUX made is saved next to the mesh. If the mesh looks wrong,
 the picture usually shows why; try another `--seed`. Meshes come out y up,
 centred in a unit box, with the picture's left–right along x.
 
-The app's cat (`src/assets/cat.obj`) was made with
-
-```bash
-.venv/bin/python generate.py "a cat with a long tail" --seed 0 --resolution 80 -o out/cat.obj
-```
-
-`--resolution 80` (the marching-cubes grid; default 256) keeps it small, still
-finer than the app's 128³ grid needs.
-
 TripoSR sees only one side of the animal, so a leg hidden behind another comes
-out as a guess. The cat's inner front leg came out as a stump, and
-`graft_limb.py` replaced it below the wrist with a mirror image of the other
-front leg:
+out as a guess, often a stump: try another seed.
 
-```bash
-.venv/bin/python graft_limb.py out/cat.obj -o out/cat.obj --cut -0.36 \
-    --source 0.12,0.30,-0.20,-0.09 --target 0.16,0.30,-0.08,0.05
-```
-
-The boxes (x0,x1,z0,z1, in the mesh's coordinates) pick out the good and bad
-limbs, and everything below `--cut` in the bad one is replaced. The result is
-about 10,700 triangles and 300 KB (80 KB gzipped).
-
-## Notes
+### Notes
 
 - TripoSR needs two packages with no AMD build, so `shims/` stands in for them:
   `torchmcubes` (marching cubes; scikit-image does the same on the CPU) and

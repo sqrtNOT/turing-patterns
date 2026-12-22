@@ -17,3 +17,4 @@ __pycache__/
 # Browser test output (Playwright)
 test-results/
 playwright-report/
+docs/drafts/

@@ -49,7 +49,7 @@ function steadyState([, mu, kappa, sigma]: readonly number[]): Vec2 | null {
  * measuring the pattern. λ ≈ 23 voxels with a narrow unstable band
  * (k ∈ [0.15, 0.43]), so a tube with radius below 1.84 / 0.43 ≈ 4.2 voxels
  * (0.18 λ) has no unstable mode around it and can only form rings: the cat's
- * tail is about 4 voxels thick along most of its length. The body, about two
+ * tail has a radius of 2.5 to 4 voxels from base to tip. The body, about two
  * wavelengths thick, forms spots. A trace of saturation makes the rings win
  * reliably from any random start.
  */
@@ -149,7 +149,7 @@ export const giererMeinhardt: ReactionModel = {
       name: 'Rings',
       ...CAT,
       expect:
-        'Spots on the body and rings toward the thin end of the tail, where its radius is below about a fifth of a wavelength and nothing can grow around it.',
+        'Spots on the round body and head, and rings all along the thin tail: its radius is below about a fifth of a wavelength, so nothing can grow around it.',
       tryThis:
         'Drag Cut away to slice the cat open: the spots are blobs that run through the whole body. Then try Small spots, the same chemistry with a shorter wavelength.',
       adjusts: ['cut'],
@@ -162,9 +162,9 @@ export const giererMeinhardt: ReactionModel = {
       Dv: 0.36,
       dt: 0.2,
       expect:
-        'A quarter of the diffusion halves the wavelength, to about 12 voxels. Now most of the tail is wide enough for spots, and they run down it nearly to the tip.',
+        'A quarter of the diffusion halves the wavelength, to about 12 voxels. The body fills with small spots. The tail is now just wide enough for a mode around it, yet it still settles into rings, packed twice as close.',
       tryThis:
-        'Raise D_a and D_h together, keeping their ratio, and press Reset each time: the spots grow until the tail only has room for rings.',
+        'Raise D_a and D_h together, keeping their ratio, and press Reset each time: the spots grow, fewer fit on the body, and the rings on the tail spread apart.',
       adjusts: ['Du', 'Dv'],
     },
     {
