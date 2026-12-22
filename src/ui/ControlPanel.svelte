@@ -6,6 +6,7 @@
   import Segmented from './Segmented.svelte';
   import Slider from './Slider.svelte';
   import SpacePanel from './SpacePanel.svelte';
+  import { panels, pointAt } from './spotlight.svelte';
 
   const { Du, Dv } = COMMON_PARAMS;
 
@@ -37,6 +38,7 @@
   function choose(preset: Preset) {
     applyPreset(preset);
     chosen = preset.name;
+    pointAt(preset.adjusts ?? []);
   }
 </script>
 
@@ -75,7 +77,7 @@
   {/if}
 </Panel>
 
-<Panel title="Chemistry" blurb="Fine-tune the reaction and how fast each chemical spreads." collapsible>
+<Panel title="Chemistry" blurb="Fine-tune the reaction and how fast each chemical spreads." collapsible bind:open={panels.chemistry}>
   {#each live.model.params as spec (spec.key)}
     <Slider
       label={spec.label}
@@ -85,12 +87,13 @@
       step={spec.step}
       description={live.isSwept(spec.key) ? 'Varies across the domain while sweeping.' : spec.description}
       disabled={live.isSwept(spec.key)}
+      control={spec.key}
       bind:value={settings.params[spec.key]}
     />
   {/each}
   <div class="diffusion">
-    <Slider {...Du} label="Diffusion of {species[0]}" tex="D_{species[0]}" bind:value={settings.Du} />
-    <Slider {...Dv} label="Diffusion of {species[1]}" tex="D_{species[1]}" bind:value={settings.Dv} />
+    <Slider {...Du} label="Diffusion of {species[0]}" tex="D_{species[0]}" control="Du" bind:value={settings.Du} />
+    <Slider {...Dv} label="Diffusion of {species[1]}" tex="D_{species[1]}" control="Dv" bind:value={settings.Dv} />
     <p class="ratio">
       D<sub>{species[1]}</sub> / D<sub>{species[0]}</sub> =
       <span>{Number.isFinite(ratio) ? ratio.toFixed(2) : '∞'}</span>

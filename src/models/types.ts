@@ -29,7 +29,15 @@ export interface Preset {
   readonly expect: string;
   /** A hands-on experiment to run from this preset. */
   readonly tryThis: string;
+  /**
+   * The controls `tryThis` asks the user to change: keys of `params`, or
+   * PRESET_CONTROLS. Choosing the preset opens their panels and points at them.
+   */
+  readonly adjusts?: readonly string[];
 }
+
+/** Controls other than the reaction's own parameters that a preset may point at. */
+export const PRESET_CONTROLS = ['Du', 'Dv', 'dt', 'stencil', 'channel', 'cut'] as const;
 
 export interface ModelDefaults {
   readonly params: Readonly<Record<string, number>>;

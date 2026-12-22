@@ -120,24 +120,28 @@ export const giererMeinhardt: ReactionModel = {
       expect: 'Sharp, isolated activator peaks, each surrounded by a halo of inhibitor that keeps its neighbours away.',
       tryThis:
         'Show h to see the inhibitor halos. Then erase a few spots: the inhibitor drains away and new peaks rise in the gap, as when Hydra regrows a head.',
+      adjusts: ['channel'],
     },
     {
       name: 'Dashes',
       params: { kappa: 0.05, mu: 2 },
       expect: 'Mild saturation caps the peaks, so spots widen and some stretch into short dashes.',
       tryThis: 'Raise κ in small steps and watch the dashes join into stripes.',
+      adjusts: ['kappa'],
     },
     {
       name: 'Stripes',
       params: { kappa: 0.1, mu: 2 },
       expect: 'The saturated activator spreads sideways instead of up, forming stripes that wind into a labyrinth.',
       tryThis: 'Set κ back to 0 without resetting and watch the stripes pinch off into spots.',
+      adjusts: ['kappa'],
     },
     {
       name: 'Stable',
       params: { kappa: 0.3, mu: 2 },
       expect: 'Too much saturation: the activator can no longer outrun its inhibitor, and the noise dies away.',
       tryThis: 'Find where the Turing region ends on the parameter map, then step κ back across that edge and press Reset.',
+      adjusts: ['kappa'],
     },
   ],
   volumePresets: [
@@ -148,6 +152,7 @@ export const giererMeinhardt: ReactionModel = {
         'Spots on the body and rings toward the thin end of the tail, where its radius is below about a fifth of a wavelength and nothing can grow around it.',
       tryThis:
         'Drag Cut away to slice the cat open: the spots are blobs that run through the whole body. Then try Small spots, the same chemistry with a shorter wavelength.',
+      adjusts: ['cut'],
     },
     {
       name: 'Small spots',
@@ -160,6 +165,7 @@ export const giererMeinhardt: ReactionModel = {
         'A quarter of the diffusion halves the wavelength, to about 12 voxels. Now most of the tail is wide enough for spots, and they run down it nearly to the tip.',
       tryThis:
         'Raise D_a and D_h together, keeping their ratio, and press Reset each time: the spots grow until the tail only has room for rings.',
+      adjusts: ['Du', 'Dv'],
     },
     {
       name: 'Bands',
@@ -176,6 +182,7 @@ export const giererMeinhardt: ReactionModel = {
       params: { ...CAT.params, kappa: 0.3 },
       expect: 'Too much saturation: the activator can no longer outrun its inhibitor, and the cat stays plain.',
       tryThis: 'Step κ back down, pressing Reset each time, to find where the pattern returns. The parameter map marks the edge.',
+      adjusts: ['kappa'],
     },
   ],
   map: { x: 'kappa', y: 'mu' },

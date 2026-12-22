@@ -7,6 +7,7 @@
   import Panel from './Panel.svelte';
   import Segmented from './Segmented.svelte';
   import Slider from './Slider.svelte';
+  import { panels, spot } from './spotlight.svelte';
 
   const { dt, stepsPerFrame } = COMMON_PARAMS;
   const species = $derived(live.model.species);
@@ -17,11 +18,11 @@
   );
 </script>
 
-<Panel title="Simulation" blurb="Speed, time step and how space is discretised." collapsible>
+<Panel title="Simulation" blurb="Speed, time step and how space is discretised." collapsible bind:open={panels.simulation}>
   <Slider {...stepsPerFrame} bind:value={settings.stepsPerFrame} />
-  <Slider {...dt} warning={dtWarning} bind:value={settings.dt} />
+  <Slider {...dt} warning={dtWarning} control="dt" bind:value={settings.dt} />
   {#if settings.dimension === '2d'}
-    <div class="field">
+    <div class="field" {@attach spot('stencil')}>
       <span class="field-label">Laplacian stencil</span>
       <Segmented
         label="Laplacian stencil"
@@ -63,8 +64,8 @@
   {/if}
 </Panel>
 
-<Panel title="Display" blurb="Colours, which chemical to show, brush size." collapsible>
-  <div class="field">
+<Panel title="Display" blurb="Colours, which chemical to show, brush size." collapsible bind:open={panels.display}>
+  <div class="field" {@attach spot('channel')}>
     <span class="field-label">Show</span>
     <Segmented
       label="Displayed chemical"

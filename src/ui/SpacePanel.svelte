@@ -1,50 +1,20 @@
 <script lang="ts">
-  import { MeshError, parseMesh } from '../sim/mesh';
   import { BUILTIN_SHAPES, SHAPE_LABELS, type ShapeId } from '../sim/shapes';
-  import { runtime, selectDimension, selectModel, settings, uploads } from '../state.svelte';
+  import { runtime, selectDimension, settings, showCat, uploads } from '../state.svelte';
   import Panel from './Panel.svelte';
   import Segmented from './Segmented.svelte';
+  import { MESH_ACCEPT, meshFile, openMesh } from './meshUpload.svelte';
   import Slider from './Slider.svelte';
-
-  /** Large enough for detailed scans; anything bigger is unlikely to be a sensible upload. */
-  const MAX_FILE_BYTES = 64 * 1024 * 1024;
-
-  let uploadError: string | null = $state(null);
-  let loading = $state(false);
 
   const shapes = $derived<{ value: ShapeId; label: string; disabled?: boolean }[]>([
     ...BUILTIN_SHAPES.map((value) => ({ value, label: SHAPE_LABELS[value] })),
     { value: 'mesh', label: SHAPE_LABELS.mesh, disabled: !uploads.mesh },
   ]);
 
-  async function onupload(input: HTMLInputElement) {
+  function onpick(input: HTMLInputElement) {
     const file = input.files?.[0];
     input.value = ''; // so choosing the same file again still fires
-    if (!file) return;
-    uploadError = null;
-    if (file.size > MAX_FILE_BYTES) {
-      uploadError = 'That file is over 64 MB. Try a simplified version of the mesh.';
-      return;
-    }
-    loading = true;
-    try {
-      const triangles = parseMesh(file.name, await file.arrayBuffer());
-      uploads.mesh = { name: file.name, triangles };
-      settings.shape = 'mesh';
-    } catch (e) {
-      uploadError = e instanceof MeshError ? e.message : 'Could not read that file.';
-    } finally {
-      loading = false;
-    }
-  }
-
-  /** Murray's demonstration: one set of parameters, spots on the body and rings on the tail. */
-  function showCat() {
-    selectModel('gierer-meinhardt');
-    settings.shape = 'cat';
-    settings.volumeSize = 128;
-    settings.cut = 1;
-    runtime.running = true;
+    if (file) void openMesh(file);
   }
 
   const fillPercent = $derived(runtime.domainFill === null ? null : Math.round(runtime.domainFill * 100));
@@ -71,11 +41,11 @@
       <input
         id="mesh-upload"
         type="file"
-        accept=".obj,.stl"
+        accept={MESH_ACCEPT}
         class="visually-hidden"
-        onchange={(e) => onupload(e.currentTarget)}
+        onchange={(e) => onpick(e.currentTarget)}
       />
-      <label for="mesh-upload" class="button">{loading ? 'Reading…' : 'Upload a mesh (.obj, .stl)'}</label>
+      <label for="mesh-upload" class="button">{meshFile.loading ? 'Reading…' : 'Open your own 3D model…'}</label>
       {#if uploads.mesh}
         <p class="meta">
           <span class="name">{uploads.mesh.name}</span>
@@ -88,8 +58,7 @@
           </p>
         {/if}
       {/if}
-      {#if uploadError}<p class="error" role="alert">{uploadError}</p>{/if}
-      <p class="note">Stays in this browser; nothing is uploaded.</p>
+      <p class="note">OBJ, STL, PLY or glTF (.glb), or drop the file on the view. It stays in this browser.</p>
     </div>
 
     <Slider
@@ -99,13 +68,17 @@
       max={1}
       step={0.01}
       description="Slice the shape open to see inside."
+      control="cut"
       bind:value={settings.cut}
     />
     <p class="tip">
       Shape matters: wide parts have room for spots, thin tails only for rings.
       <button class="link" onclick={showCat}>Show spots and rings on the cat</button>
     </p>
+  {:else}
+    <p class="tip">Or run it inside a solid: pick 3D, or drop your own 3D model file on the view.</p>
   {/if}
+  {#if meshFile.error}<p class="error" role="alert">{meshFile.error}</p>{/if}
 </Panel>
 
 <style>

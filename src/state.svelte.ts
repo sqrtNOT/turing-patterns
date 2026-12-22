@@ -11,7 +11,7 @@ import {
   type Dimension,
   type Settings,
 } from "./settings";
-import type { Triangles } from "./sim/mesh";
+import type { Triangles } from "./sim/meshFormats";
 
 export const settings: Settings = $state(
   decodeSettings(location.hash) ?? defaultSettings(),
@@ -108,6 +108,15 @@ export function applyPreset(preset: Preset): void {
   if (preset.dt !== undefined) settings.dt = preset.dt;
   settings.sweep = false;
   resetSimulation();
+}
+
+/** Murray's demonstration: one set of parameters, spots on the cat's body and rings on its tail. */
+export function showCat(): void {
+  switchTo('gierer-meinhardt', '3d');
+  settings.shape = 'cat';
+  settings.volumeSize = 128;
+  settings.cut = 1;
+  runtime.running = true;
 }
 
 export function resetSimulation(): void {

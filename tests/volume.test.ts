@@ -3,16 +3,8 @@ import { analyzeTuring, dispersionCurve } from '../src/analysis/linearStability'
 import { cameraBasis, defaultCamera, rayDirection } from '../src/gpu/camera';
 import { getModel, packParams, presetsFor } from '../src/models';
 import { CpuSolver3D } from '../src/sim/cpuSolver3d';
-import {
-  fillFraction,
-  MeshError,
-  parseMesh,
-  parseObj,
-  parseStl,
-  signedDistance,
-  squaredDistanceTransform,
-  voxelizeMesh,
-} from '../src/sim/mesh';
+import { fillFraction, signedDistance, squaredDistanceTransform, voxelizeMesh } from '../src/sim/mesh';
+import { parseObj } from '../src/sim/meshFormats';
 import { builtinDomain } from '../src/sim/domain';
 import { shapeSdf } from '../src/sim/shapes';
 import { atlasIndex, createVolumeState, raycastVolume, volumeLayout, voxelIndex } from '../src/sim/volume';
@@ -101,30 +93,6 @@ describe('shapes', () => {
     let thickness = 0;
     for (let z = 0; z < n; z++) if (sdf[voxelIndex(n, cx, cy, z)] < 0) thickness++;
     expect(thickness).toBeGreaterThan(1.5 * wavelength);
-  });
-});
-
-describe('mesh parsing', () => {
-  it('reads OBJ quads, slashed indices and negative indices', () => {
-    const tris = parseObj('v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1/1/1 2/2/2 3/3/3 4/4/4\nf -4 -3 -2');
-    expect(tris.length).toBe(27);
-  });
-
-  it('reads ASCII and binary STL', () => {
-    const ascii = new TextEncoder().encode(
-      'solid t\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid t',
-    );
-    expect(Array.from(parseStl(ascii.buffer))).toEqual([0, 0, 0, 1, 0, 0, 0, 1, 0]);
-    const bin = new ArrayBuffer(84 + 50);
-    const view = new DataView(bin);
-    view.setUint32(80, 1, true);
-    [0, 0, 0, 1, 0, 0, 0, 1, 0].forEach((v, k) => view.setFloat32(84 + 12 + k * 4, v, true));
-    expect(Array.from(parseStl(bin))).toEqual([0, 0, 0, 1, 0, 0, 0, 1, 0]);
-  });
-
-  it('rejects unsupported or empty files', () => {
-    expect(() => parseMesh('cat.fbx', new ArrayBuffer(4))).toThrow(MeshError);
-    expect(() => parseObj('# nothing here')).toThrow(MeshError);
   });
 });
 

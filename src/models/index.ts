@@ -4,6 +4,7 @@ import { schnakenberg } from './schnakenberg';
 import type { ParamSpec, ReactionModel } from './types';
 
 export { presetsFor } from './presets';
+export { PRESET_CONTROLS } from './types';
 export type { Mat2, ParamSpec, Preset, ReactionModel, Vec2 } from './types';
 
 /** Every model the app knows about. Adding one here is all it takes to ship it. */

@@ -98,3 +98,21 @@ a {
     transition: none !important;
   }
 }
+
+/* A control a preset's guide points at (see ui/spotlight.svelte.ts). */
+.spotlit {
+  border-radius: 8px;
+  animation: spotlight 800ms ease-in-out 3;
+}
+@keyframes spotlight {
+  50% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spotlit {
+    animation: none;
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+}

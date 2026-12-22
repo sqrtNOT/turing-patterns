@@ -10,7 +10,10 @@
   import Segmented from './ui/Segmented.svelte';
   import SettingsPanels from './ui/SettingsPanels.svelte';
   import SimCanvas from './ui/SimCanvas.svelte';
+  import { openMesh } from './ui/meshUpload.svelte';
   import Toolbar from './ui/Toolbar.svelte';
+  import Tour from './ui/Tour.svelte';
+  import { goTo } from './ui/tour.svelte';
 
   // The 3D view, and the cat mesh it bundles, load the first time they're needed.
   const loadVolumeCanvas = () => import('./ui/VolumeCanvas.svelte');
@@ -30,6 +33,21 @@
     }
   }
 
+  /** True while a file is dragged over the view: dropping a 3D model runs the simulation inside it. */
+  let dropping = $state(false);
+  const carriesFiles = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? false;
+
+  function ondragenter(e: DragEvent) {
+    if (carriesFiles(e)) dropping = true;
+  }
+
+  function ondrop(e: DragEvent) {
+    e.preventDefault();
+    dropping = false;
+    const file = e.dataTransfer?.files[0];
+    if (file) void openMesh(file);
+  }
+
   function onkeydown(e: KeyboardEvent) {
     const target = e.target as HTMLElement | null;
     if (e.metaKey || e.ctrlKey || e.altKey || target?.closest('input, select, textarea, button')) return;
@@ -44,7 +62,13 @@
   }
 </script>
 
-<svelte:window {onkeydown} {onhashchange} />
+<!-- A file dropped beside the view must not make the browser navigate away to it. -->
+<svelte:window
+  {onkeydown}
+  {onhashchange}
+  ondragover={(e) => carriesFiles(e) && e.preventDefault()}
+  ondrop={(e) => carriesFiles(e) && e.preventDefault()}
+/>
 
 <div class="app">
   <header class="masthead">
@@ -55,11 +79,14 @@
         <p>Reaction–diffusion on the GPU, with the mathematics alongside.</p>
       </div>
     </div>
-    <a href="#learn">How it works ↓</a>
+    <nav>
+      <button class="link" onclick={() => goTo(0)}>Take the tour</button>
+      <a href="#learn">How it works ↓</a>
+    </nav>
   </header>
 
   <main class="workspace">
-    <section class="stage" aria-label="Simulation">
+    <section class="stage" aria-label="Simulation" {ondragenter}>
       <Toolbar />
       {#if settings.dimension === '3d'}
         {#await loadVolumeCanvas() then { default: VolumeCanvas }}
@@ -81,7 +108,8 @@
         {:else}
           <p class="hint">
             Drag to rotate · scroll to zoom · <kbd>Shift</kbd>-drag to add chemical · <kbd>Alt</kbd>- or right-drag to
-            erase · double-click to reset the view · <kbd>Space</kbd> play/pause · <kbd>R</kbd> reset
+            erase · double-click to reset the view · drop a 3D model file to use it · <kbd>Space</kbd> play/pause ·
+            <kbd>R</kbd> reset
           </p>
         {/if}
       {:else}
@@ -104,9 +132,23 @@
           </p>
         {/if}
       {/if}
+      {#if dropping}
+        <div
+          class="drop"
+          role="region"
+          aria-label="Drop a 3D model"
+          ondragover={(e) => e.preventDefault()}
+          ondragleave={() => (dropping = false)}
+          {ondrop}
+        >
+          <p>Drop a 3D model to run the pattern inside it</p>
+          <p class="formats">OBJ · STL · PLY · glTF</p>
+        </div>
+      {/if}
     </section>
     <div class="panels">
       <aside class="column" aria-label="Controls">
+        <Tour />
         <ControlPanel />
         <SettingsPanels />
       </aside>
@@ -160,13 +202,26 @@
     font-size: 0.95rem;
     color: var(--muted);
   }
-  .masthead a {
+  .masthead nav {
+    display: flex;
+    gap: 20px;
+    align-items: baseline;
+  }
+  .masthead .link {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .masthead a,
+  .masthead .link {
     color: var(--muted);
     font-size: 0.95rem;
     text-decoration: none;
   }
-  .masthead a:hover {
+  .masthead a:hover,
+  .masthead .link:hover {
     color: var(--text);
+    background: none;
   }
   /*
    * The canvas stays in view, as large as the window's height allows, while
@@ -187,6 +242,27 @@
   }
   .touch-tools {
     margin-top: 8px;
+  }
+  .drop {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: grid;
+    place-content: center;
+    gap: 4px;
+    border: 2px dashed var(--accent);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--bg) 85%, transparent);
+    text-align: center;
+  }
+  .drop p {
+    margin: 0;
+    font-size: 1.1rem;
+    pointer-events: none;
+  }
+  .drop .formats {
+    font-size: 0.9rem;
+    color: var(--muted);
   }
   .hint {
     margin: 8px 0 0;

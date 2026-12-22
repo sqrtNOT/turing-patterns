@@ -1,5 +1,6 @@
 <script lang="ts">
   import Katex from './Katex.svelte';
+  import { spot } from './spotlight.svelte';
 
   interface Props {
     label: string;
@@ -11,6 +12,8 @@
     description?: string;
     warning?: string | null;
     disabled?: boolean;
+    /** The control's name, so a preset's guide can point at it. */
+    control?: string;
   }
   let {
     label,
@@ -22,6 +25,7 @@
     description = '',
     warning = null,
     disabled = false,
+    control,
   }: Props = $props();
 
   const id = $props.id();
@@ -29,7 +33,7 @@
   const fill = $derived(`${(100 * (value - min)) / (max - min)}%`);
 </script>
 
-<div class="slider" class:disabled>
+<div class="slider" class:disabled {@attach spot(control)}>
   <div class="head">
     <label for={id}>{label} <Katex {tex} /></label>
     <output for={id}>{value.toFixed(decimals)}</output>

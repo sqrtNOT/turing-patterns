@@ -74,3 +74,95 @@ test('records the canvas to a video', async ({ page }) => {
   expect(video.suggestedFilename()).toMatch(/^turing-schnakenberg-2d-\d+\.(webm|mp4)$/);
   expect(statSync(await video.path()).size).toBeGreaterThan(10_000);
 });
+
+test("a preset's experiment opens the panel with its control", async ({ page }) => {
+  await page.goto('./#model=gray-scott');
+  const simulation = page.locator('details', { hasText: 'Speed, time step' });
+  await expect(simulation).not.toHaveAttribute('open');
+  await page.getByRole('button', { name: 'Labyrinth' }).click();
+  await expect(simulation).toHaveAttribute('open', '');
+  await expect(page.locator('.spotlit')).toContainText('Laplacian stencil');
+});
+
+test('the tour takes a first visit from spots to the cat', async ({ page }) => {
+  const errors = watchForErrors(page);
+  await page.goto('./');
+  const tour = page.getByRole('region', { name: 'Tour' });
+  await tour.getByRole('button', { name: 'Start the tour' }).click();
+  await expect(tour).toContainText('Watch spots form');
+  await tour.getByRole('button', { name: 'Next' }).click();
+
+  const task = tour.locator('.task');
+  await expect(task).not.toHaveClass(/done/);
+  await page.locator('.slider', { hasText: 'Diffusion of v' }).locator('input').fill('0.5');
+  await expect(task).toHaveClass(/done/);
+  await tour.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await expect(task).toHaveClass(/done/);
+  await tour.getByRole('button', { name: 'Next' }).click();
+
+  await expect(page).toHaveURL(/shape=cat/);
+  await tour.getByRole('button', { name: 'Finish' }).click();
+  await expect(tour).toBeHidden();
+  // Once finished, a later visit isn't invited again.
+  await page.goto('./');
+  await expect(page.getByText('New here?')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+/** A closed unit cube, in the given format. */
+const CUBE_VERTICES = [
+  [0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],
+  [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1],
+];
+const CUBE_FACES = [
+  [0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [0, 4, 7, 3],
+];
+const cubeObj = () =>
+  [...CUBE_VERTICES.map((v) => `v ${v.join(' ')}`), ...CUBE_FACES.map((f) => `f ${f.map((i) => i + 1).join(' ')}`)].join('\n');
+const cubePly = () =>
+  [
+    'ply',
+    'format ascii 1.0',
+    `element vertex ${CUBE_VERTICES.length}`,
+    'property float x',
+    'property float y',
+    'property float z',
+    `element face ${CUBE_FACES.length}`,
+    'property list uchar int vertex_indices',
+    'end_header',
+    ...CUBE_VERTICES.map((v) => v.join(' ')),
+    ...CUBE_FACES.map((f) => `${f.length} ${f.join(' ')}`),
+  ].join('\n');
+
+test('a 3D model dropped on the view becomes the domain', async ({ page }) => {
+  const errors = watchForErrors(page);
+  await page.goto('./#model=schnakenberg&vol=64');
+  await page.evaluate((obj) => {
+    const data = new DataTransfer();
+    data.items.add(new File([obj], 'cube.obj'));
+    const stage = document.querySelector('.stage')!;
+    stage.dispatchEvent(new DragEvent('dragenter', { dataTransfer: data, bubbles: true }));
+    return new Promise<void>((resolve) =>
+      requestAnimationFrame(() => {
+        document.querySelector('.drop')!.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true }));
+        resolve();
+      }),
+    );
+  }, cubeObj());
+  await expect(page).toHaveURL(/dim=3d.*shape=mesh/);
+  await expect(page.getByText('cube.obj')).toBeVisible();
+  await expect(page.getByText('12 triangles')).toBeVisible();
+  await expect.poll(() => steps(page), { timeout: 60_000 }).toBeGreaterThan(100);
+  expect(errors).toEqual([]);
+});
+
+test('the file picker opens PLY and explains files it cannot read', async ({ page }) => {
+  await page.goto('./#model=schnakenberg&dim=3d&vol=64');
+  const picker = page.locator('#mesh-upload');
+  await picker.setInputFiles({ name: 'cube.ply', mimeType: 'text/plain', buffer: Buffer.from(cubePly()) });
+  await expect(page).toHaveURL(/shape=mesh/);
+  await expect(page.getByText('cube.ply')).toBeVisible();
+  await picker.setInputFiles({ name: 'cube.fbx', mimeType: 'application/octet-stream', buffer: Buffer.from('x') });
+  await expect(page.getByRole('alert')).toContainText("isn't a 3D model this can read");
+});

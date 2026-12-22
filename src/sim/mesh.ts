@@ -1,7 +1,6 @@
 /**
- * Turning an uploaded triangle mesh into a simulation domain:
+ * Turning a triangle mesh (read by meshFormats.ts) into a simulation domain:
  *
- *   parseMesh      OBJ or STL (ASCII or binary) → triangle soup
  *   voxelizeMesh   triangle soup → inside/outside voxels on an n³ grid
  *   signedDistance inside/outside voxels → smooth signed distance field
  *
@@ -9,74 +8,8 @@
  * faces), so voxelisation casts rays along all three axes and takes a vote.
  * Everything runs locally; the mesh never leaves the browser.
  */
+import { MeshError, type Triangles } from './meshFormats';
 import { SDF_CLAMP, voxelIndex } from './volume';
-
-/** Flat triangle soup: 9 numbers (three xyz vertices) per triangle. */
-export type Triangles = Float32Array;
-
-export class MeshError extends Error {}
-
-export function parseMesh(fileName: string, data: ArrayBuffer): Triangles {
-  const ext = fileName.toLowerCase().split('.').pop();
-  if (ext === 'obj') return parseObj(new TextDecoder().decode(data));
-  if (ext === 'stl') return parseStl(data);
-  throw new MeshError('Unsupported file type. Use .obj or .stl.');
-}
-
-export function parseObj(text: string): Triangles {
-  const vertices: number[][] = [];
-  const tris: number[] = [];
-  for (const raw of text.split('\n')) {
-    const line = raw.trim();
-    if (line.startsWith('v ')) {
-      const [x, y, z] = line.slice(2).trim().split(/\s+/).map(Number);
-      vertices.push([x, y, z]);
-    } else if (line.startsWith('f ')) {
-      // "f 1 2 3", "f 1/1/1 2/2/2 3/3/3", negative = relative to the end.
-      const idx = line
-        .slice(2)
-        .trim()
-        .split(/\s+/)
-        .map((tok) => {
-          const i = parseInt(tok.split('/')[0], 10);
-          return i < 0 ? vertices.length + i : i - 1;
-        });
-      for (let k = 1; k + 1 < idx.length; k++) {
-        for (const i of [idx[0], idx[k], idx[k + 1]]) {
-          const v = vertices[i];
-          if (!v) throw new MeshError(`Face refers to missing vertex ${i + 1}`);
-          tris.push(v[0], v[1], v[2]);
-        }
-      }
-    }
-  }
-  return validate(new Float32Array(tris));
-}
-
-export function parseStl(data: ArrayBuffer): Triangles {
-  const view = new DataView(data);
-  if (data.byteLength >= 84) {
-    const count = view.getUint32(80, true);
-    if (84 + count * 50 === data.byteLength) {
-      const tris = new Float32Array(count * 9);
-      for (let t = 0; t < count; t++) {
-        for (let k = 0; k < 9; k++) tris[t * 9 + k] = view.getFloat32(84 + t * 50 + 12 + k * 4, true);
-      }
-      return validate(tris);
-    }
-  }
-  // ASCII: collect every "vertex x y z" in order.
-  const text = new TextDecoder().decode(data);
-  const tris: number[] = [];
-  for (const m of text.matchAll(/vertex\s+(\S+)\s+(\S+)\s+(\S+)/g)) tris.push(+m[1], +m[2], +m[3]);
-  return validate(new Float32Array(tris));
-}
-
-function validate(tris: Triangles): Triangles {
-  if (tris.length < 9 || tris.length % 9 !== 0) throw new MeshError('No triangles found in the file.');
-  if (!tris.every(Number.isFinite)) throw new MeshError('The mesh contains invalid coordinates.');
-  return tris;
-}
 
 /**
  * Scales and centres the mesh into the grid, keeping its proportions and a

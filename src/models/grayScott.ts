@@ -41,6 +41,7 @@ const presets: Preset[] = [
     expect: 'Each seed becomes a spot that stretches and splits in two, again and again, until spots fill the domain.',
     tryThis:
       'Erase a patch (right-drag) and watch neighbouring spots divide to refill it. Then raise k a little at a time and watch division slow until spots can no longer survive.',
+    adjusts: ['k'],
   },
   {
     name: 'Coral',
@@ -60,6 +61,7 @@ const presets: Preset[] = [
     expect: 'Seeds grow into stripes that wind into a maze. Once formed, the maze repairs itself.',
     tryThis:
       'Erase part of the maze and watch the stripes regrow to close the gap. Switch between 5- and 9-point stencils and look for stripes lining up with the grid.',
+    adjusts: ['stencil'],
   },
   {
     name: 'Worms',
@@ -72,6 +74,7 @@ const presets: Preset[] = [
     params: { F: 0.062, k: 0.0609 },
     expect: 'The roles flip: v floods the domain and the pattern is made of holes and threads that keep slowly rearranging.',
     tryThis: 'Switch the view between u and v to see the same structure in both chemicals, then right-drag to punch a new hole.',
+    adjusts: ['channel'],
   },
   {
     name: 'Waves',
@@ -84,6 +87,7 @@ const presets: Preset[] = [
     params: { F: 0.018, k: 0.051 },
     expect: 'Blobs keep forming, splitting and dying. The pattern never settles down.',
     tryThis: 'Press Reset a few times: each run has a different history. Then raise F to about 0.022 and watch order return as stripes.',
+    adjusts: ['F'],
   },
 ];
 
@@ -96,6 +100,7 @@ const volumePresets = revisePresets(presets, {
   Labyrinth: {
     tryThis:
       'Erase part of the maze and watch the stripes regrow to close the gap. On the tail and legs the stripes wrap round as rings: there is no room to wind.',
+    adjusts: [],
   },
 });
 

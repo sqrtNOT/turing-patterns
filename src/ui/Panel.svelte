@@ -11,11 +11,11 @@
     collapsible?: boolean;
     open?: boolean;
   }
-  let { title, children, actions, blurb, collapsible = false, open = false }: Props = $props();
+  let { title, children, actions, blurb, collapsible = false, open = $bindable(false) }: Props = $props();
 </script>
 
 {#if collapsible}
-  <details class="panel" {open}>
+  <details class="panel" bind:open>
     <summary>
       <span class="title">
         <h2>{title}</h2>

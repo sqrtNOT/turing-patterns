@@ -4,7 +4,8 @@
  * fraction of a second at 128³, so results are cached.
  */
 import catObj from '../assets/cat.obj?raw';
-import { fillFraction, parseObj, signedDistance, voxelizeMesh, type Triangles } from './mesh';
+import { fillFraction, signedDistance, voxelizeMesh } from './mesh';
+import { parseObj, type Triangles } from './meshFormats';
 import { shapeSdf, type BuiltinShape } from './shapes';
 
 export interface Domain {

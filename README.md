@@ -17,14 +17,18 @@ the thin legs and tail only for bands. Rendered by the app's 3D mode.*
 - **Three models:** Gray–Scott, Schnakenberg and Gierer–Meinhardt (with saturation), each with
   presets that say what to expect and suggest an experiment to try, and 3D presets where shape
   changes the story (spots, rings, bands or a plain coat on the cat). The claims those notes make are
-  unit-tested against the linear theory.
+  unit-tested against the linear theory, and choosing a preset opens the panel holding the slider
+  its experiment asks you to move, and points at it.
+- **A one-minute tour** for first visits: watch spots form, slow the inhibitor until they can't,
+  then see the same chemistry inside a cat.
 - **Every parameter is live.** Sliders feed shader uniforms directly, so changes apply mid-simulation.
-- **3D shapes and your own meshes.** Run any model inside a cube, sphere, torus or a cat, or upload
-  an `.obj`/`.stl` (processed locally, never uploaded). With one set of Gierer–Meinhardt parameters
-  the cat's body spots while the thin end of its tapering tail gets rings: Murray's explanation of
-  why spotted animals so often have ringed tails. The switch happens where the tail's radius drops
-  below 1.84 / k₊ (k₊ is the top of the unstable band), as linear theory predicts; a unit test checks the cat's tail and body against that. Orbit, zoom, slice the
-  shape open with a cut plane, and paint chemical directly onto it.
+- **3D shapes and your own meshes.** Run any model inside a cube, sphere, torus or a cat, or open
+  your own model (OBJ, STL, PLY or glTF; pick it or drop it on the view). It is read in the browser
+  and never leaves it. With one set of Gierer–Meinhardt parameters the cat's body spots while the
+  thin end of its tapering tail gets rings: Murray's explanation of why spotted animals so often have
+  ringed tails. The switch happens where the tail's radius drops below 1.84 / k₊ (k₊ is the top of
+  the unstable band), as linear theory predicts; a unit test checks the cat's tail and body against
+  that. Orbit, zoom, slice the shape open with a cut plane, and paint chemical directly onto it.
 - **Paint and erase** chemical with the mouse or touch.
 - **Parameter map** coloured by linear stability regime (Turing, stable, oscillatory, saddle), with
   click-to-explore and a **sweep mode** that runs the entire map at once in the simulation.
@@ -34,6 +38,8 @@ the thin legs and tail only for bands. Rendered by the app's 3D mode.*
 - **Numerics you can break:** switch 5-/9-point Laplacian stencils and boundary conditions, and push
   Δt past the explicit Euler stability limit to watch it blow up.
 - **Shareable state:** every setting is mirrored into the URL.
+- **Record** the simulation to a video (WebM, or MP4 in Safari), optionally in slow motion, or save
+  a PNG snapshot.
 - **In-browser verification:** a button runs the GPU shader against a double-precision CPU reference.
 
 ## Running locally
@@ -43,12 +49,13 @@ npm install
 npm run dev
 ```
 
-| Script          | What it does                                    |
-| --------------- | ----------------------------------------------- |
-| `npm run dev`   | Vite dev server with hot reload                 |
-| `npm run build` | Static production build in `dist/`              |
-| `npm test`      | Unit tests (Vitest)                             |
-| `npm run check` | Type-check TypeScript and Svelte, zero warnings |
+| Script             | What it does                                    |
+| ------------------ | ----------------------------------------------- |
+| `npm run dev`      | Vite dev server with hot reload                 |
+| `npm run build`    | Static production build in `dist/`              |
+| `npm test`         | Unit tests (Vitest)                             |
+| `npm run test:e2e` | Browser tests (Playwright, headless Chromium)   |
+| `npm run check`    | Type-check TypeScript and Svelte, zero warnings |
 
 ## Architecture
 
@@ -64,6 +71,7 @@ src/
   assets/      The cat mesh
   settings.ts  Settings schema and URL (de)serialisation
 tests/         Vitest suites for everything in analysis/, sim/, models/ and settings
+e2e/           Playwright tests of the running app, and reference images of known patterns
 tools/
   generate-mesh/  Local text → 3D mesh generator (Python, FLUX.1-schnell + TripoSR) that made the cat
 ```
@@ -112,9 +120,16 @@ with the wavelength, and the explainer says so.
 
 The GPU shaders are checked against the CPU solvers in the browser (footer button): agreement is
 about 1e-6 after 200 steps in float32, in 2D and in 3D. The 3D data layer is unit-tested too: atlas
-layout, OBJ/STL parsing, voxelised volumes against the analytic sphere (including overlapping and
+layout, OBJ/STL/PLY/glTF parsing, voxelised volumes against the analytic sphere (including overlapping and
 flipped meshes), the distance transform against brute force, mass conservation inside a sphere, and
 ray picking.
+
+**In a real browser.** CI also runs the app in headless Chromium, drawing with SwiftShader (a CPU
+implementation of the GPU), so it needs no graphics card. It runs the GPU self-test, plays, records,
+follows the tour and opens dropped meshes, and renders known patterns (Schnakenberg spots,
+Gray–Scott mitosis, spots on the cat) from a fixed seed to compare with saved images. After an
+intended visual change, refresh those with `npm run test:e2e -- --update-snapshots` and look at the
+new images before committing them.
 
 ## The mathematics
 
@@ -134,7 +149,6 @@ The page explains each step; see `src/content/Explainer.svelte`.
 - [ ] More models: FitzHugh–Nagumo, Brusselator.
 - [ ] Overlay the measured FFT spectrum on the dispersion plot.
 - [ ] WebGPU compute backend behind the same `Simulator` interface.
-- [ ] Headless browser test (Playwright) running the GPU self-test in CI.
 - [ ] Spatially varying parameters painted by the user.
 - [ ] Surface (skin-only) reaction–diffusion on meshes, alongside the volumetric mode.
 - [ ] Voxelise large meshes in a Web Worker so the page stays responsive.
