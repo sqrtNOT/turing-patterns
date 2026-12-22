@@ -13,3 +13,7 @@ __pycache__/
 
 # Local Claude app settings (dev-server launcher for the preview pane)
 .claude/
+
+# Browser test output (Playwright)
+test-results/
+playwright-report/
