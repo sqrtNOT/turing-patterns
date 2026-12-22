@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 /** Fails the test on any uncaught error or console error in the page. */
@@ -60,4 +61,16 @@ test('every setting survives a page reload through the URL', async ({ page }) =>
   await expect(page).toHaveURL(/kappa=0\.05/);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Dashes' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('records the canvas to a video', async ({ page }) => {
+  await page.goto('./');
+  await expect.poll(() => steps(page), { timeout: 30_000 }).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Slow' }).click();
+  await expect(page.getByRole('button', { name: 'Slow' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Record video' }).click();
+  await expect(page.getByRole('button', { name: /Stop recording \(0:0[1-9]\)/ })).toBeVisible({ timeout: 10_000 });
+  const [video] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Stop recording/ }).click()]);
+  expect(video.suggestedFilename()).toMatch(/^turing-schnakenberg-2d-\d+\.(webm|mp4)$/);
+  expect(statSync(await video.path()).size).toBeGreaterThan(10_000);
 });

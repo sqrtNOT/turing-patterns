@@ -30,7 +30,8 @@ export default defineConfig({
   },
   // The dev server, because the render fixture imports the app's modules directly.
   webServer: {
-    command: `npx vite --port ${PORT} --strictPort`,
+    // A separate server from `npm run dev`, which may be running too.
+    command: `npx vite --port ${PORT} --strictPort --bypass-lock`,
     url: `http://localhost:${PORT}/`,
     reuseExistingServer: !CI,
   },

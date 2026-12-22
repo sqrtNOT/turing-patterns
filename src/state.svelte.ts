@@ -25,6 +25,10 @@ export const runtime = $state({
   stepRequests: 0,
   /** Bumped to request a PNG snapshot. */
   snapshotRequests: 0,
+  /** While true the canvas is recorded to video; it downloads when this turns false. */
+  recording: false,
+  /** Runs at an eighth of the steps per frame, for watching (or recording) the pattern move. */
+  slowMotion: false,
   steps: 0,
   fps: 0,
   /** Measured from the running pattern by FFT; null until a pattern emerges. */

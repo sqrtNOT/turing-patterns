@@ -1,17 +1,25 @@
 /**
  * The animation loop shared by the 2D and 3D views: steps the simulation,
  * watches its health, catches blow-ups at their onset, renders, takes
- * snapshots and measures the frame rate. Settings are read every frame, so
+ * snapshots and recordings, and measures the frame rate. Settings are read every frame, so
  * slider changes apply live.
  */
 import type { SimulationEngine } from '../gpu/GridEngine';
 import { getModel } from '../models';
 import { runtime, settings } from '../state.svelte';
+import { CanvasRecorder, download } from './recorder';
 
 /** Values this large (or NaN) mean the integration has unambiguously diverged. */
 const DIVERGED = 1e3;
 /** Most single steps replayed while looking for the onset of a blow-up. */
 const MAX_REPLAY = 4000;
+/** Slow motion divides the steps per frame by this. */
+const SLOW_MOTION = 8;
+
+const stepsPerFrame = () =>
+  runtime.slowMotion ? Math.max(1, Math.round(settings.stepsPerFrame / SLOW_MOTION)) : settings.stepsPerFrame;
+
+const fileName = (extension: string) => `turing-${settings.modelId}-${settings.dimension}-${runtime.steps}.${extension}`;
 
 export interface LoopHooks<U> {
   readonly engine: SimulationEngine<U>;
@@ -37,6 +45,8 @@ export class SimulationLoop<U> {
   private checkpointSteps = 0;
   /** Step count of the state the health probe in flight is measuring. */
   private probeSteps = 0;
+  /** Set while the canvas is being recorded. */
+  private recorder: CanvasRecorder | null = null;
 
   constructor(private readonly hooks: LoopHooks<U>) {}
 
@@ -93,8 +103,9 @@ export class SimulationLoop<U> {
             engine.adoptProbeAsCheckpoint();
             this.checkpointSteps = this.probeSteps;
           }
-          engine.step(settings.stepsPerFrame, u);
-          runtime.steps += settings.stepsPerFrame;
+          const count = stepsPerFrame();
+          engine.step(count, u);
+          runtime.steps += count;
           if (engine.startHealthProbe()) this.probeSteps = runtime.steps;
           analyse?.(++frame, singleStep);
         }
@@ -104,6 +115,7 @@ export class SimulationLoop<U> {
         handledSnapshots = runtime.snapshotRequests;
         this.snapshot(); // same task as render, so the drawing buffer is still intact
       }
+      this.updateRecording();
       fpsFrames++;
       if (now - fpsSince > 500) {
         runtime.fps = Math.round((1000 * fpsFrames) / (now - fpsSince));
@@ -112,7 +124,33 @@ export class SimulationLoop<U> {
       }
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      // The canvas is going away (say, a switch between 2D and 3D): keep what was recorded.
+      this.finishRecording();
+      runtime.recording = false;
+    };
+  }
+
+  private updateRecording(): void {
+    if (runtime.recording && !this.recorder) {
+      try {
+        this.recorder = new CanvasRecorder(this.hooks.canvas);
+      } catch (e) {
+        runtime.recording = false;
+        console.warn('Could not start recording:', e);
+      }
+    } else if (!runtime.recording && this.recorder) {
+      this.finishRecording();
+    }
+  }
+
+  private finishRecording(): void {
+    const recorder = this.recorder;
+    if (!recorder) return;
+    this.recorder = null;
+    const name = fileName(recorder.extension);
+    void recorder.stop().then((blob) => download(blob, name));
   }
 
   /**
@@ -137,13 +175,7 @@ export class SimulationLoop<U> {
   }
 
   private snapshot(): void {
-    this.hooks.canvas.toBlob((blob) => {
-      if (!blob) return;
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `turing-${settings.modelId}-${settings.dimension}-${runtime.steps}.png`;
-      a.click();
-      URL.revokeObjectURL(a.href);
-    });
+    const name = fileName('png');
+    this.hooks.canvas.toBlob((blob) => blob && download(blob, name));
   }
 }
