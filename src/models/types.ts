@@ -20,7 +20,8 @@ export interface Preset {
   readonly params: Readonly<Record<string, number>>;
   /**
    * Diffusion and time step, for presets that change the wavelength. When
-   * absent, choosing the preset leaves them as they are.
+   * absent, choosing the preset sets the model's defaults, as it does for any
+   * reaction param missing from `params`.
    */
   readonly Du?: number;
   readonly Dv?: number;

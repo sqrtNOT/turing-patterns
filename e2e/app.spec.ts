@@ -55,6 +55,60 @@ test('choosing a preset starts it from scratch', async ({ page }) => {
   await expect(page.getByText('What to expect')).toBeVisible();
 });
 
+test("choosing a preset again undoes its experiment", async ({ page }) => {
+  await page.goto('./#model=schnakenberg');
+  const classic = page.getByRole('button', { name: 'Classic' });
+  await classic.click();
+  await page.locator('.slider', { hasText: 'Diffusion of v' }).locator('input').fill('0.5');
+  await expect(classic).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByText('modified')).toBeVisible();
+  await classic.click();
+  await expect(classic).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(/Dv=2&/);
+});
+
+// In 2D the starting noise is too faint to see, so give the pattern time to grow.
+for (const [view, hash, grown] of [
+  ['2D', '#model=schnakenberg&grid=128', 4_000],
+  ['3D', '#model=gray-scott&dim=3d&shape=sphere&vol=64', 100],
+] as const) {
+  test(`the ${view} view recovers when the browser takes the GPU away`, async ({ page }) => {
+    const errors = watchForErrors(page);
+    await page.goto(`./${hash}`);
+    await expect.poll(() => steps(page), { timeout: 60_000 }).toBeGreaterThan(100);
+    await page.locator('.frame canvas').evaluate((canvas: HTMLCanvasElement) => {
+      const lose = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+      Object.assign(window, { restore: () => lose.restoreContext() });
+      lose.loseContext();
+    });
+    await expect(page.getByRole('alert')).toContainText('stopped responding');
+    const stopped = await steps(page);
+    await page.waitForTimeout(500);
+    expect(await steps(page)).toBe(stopped);
+
+    await page.evaluate(() => (window as unknown as { restore(): void }).restore());
+    await expect(page.getByRole('alert')).toBeHidden();
+    await expect.poll(() => steps(page), { timeout: 60_000 }).toBeGreaterThan(grown);
+    // The picture is back too: a dead canvas would be a single flat colour.
+    const colours = await page.locator('.frame canvas').evaluate(
+      (canvas: HTMLCanvasElement) =>
+        new Promise<number>((resolve) => {
+          const copy = document.createElement('canvas');
+          copy.width = copy.height = 64;
+          const ctx = copy.getContext('2d')!;
+          // A frame callback queued now runs after the app's own render in that frame.
+          requestAnimationFrame(() => {
+            ctx.drawImage(canvas, 0, 0, 64, 64);
+            const px = new Uint32Array(ctx.getImageData(0, 0, 64, 64).data.buffer);
+            resolve(new Set(px).size);
+          });
+        }),
+    );
+    expect(colours).toBeGreaterThan(10);
+    expect(errors).toEqual([]);
+  });
+}
+
 test('every setting survives a page reload through the URL', async ({ page }) => {
   await page.goto('./#model=gierer-meinhardt');
   await page.getByRole('button', { name: 'Dashes' }).click();

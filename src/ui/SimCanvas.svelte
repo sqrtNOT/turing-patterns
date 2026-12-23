@@ -5,7 +5,7 @@
   import { getModel, packParams, paramIndex, paramSpec } from '../models';
   import { createInitialState } from '../sim/initialState';
   import { runtime, settings, touchTools } from '../state.svelte';
-  import CanvasFrame, { fitCanvas } from './CanvasFrame.svelte';
+  import CanvasFrame, { fitCanvas, watchContext } from './CanvasFrame.svelte';
   import { SimulationLoop } from './simulationLoop';
 
   /** Frames between FFT measurements of the running pattern. */
@@ -65,6 +65,7 @@
 
   // Create the GPU simulator once the canvas exists.
   $effect(() => {
+    if (runtime.contextLost) return; // runs again once the context is back
     try {
       const instance = new Simulator(canvas);
       sim = instance;
@@ -118,6 +119,7 @@
   });
 
   $effect(() => fitCanvas(canvas));
+  $effect(() => watchContext(canvas));
 
   $effect(() => {
     const l = loop;

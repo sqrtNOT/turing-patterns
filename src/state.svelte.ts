@@ -10,6 +10,7 @@ import {
   defaultSettings,
   type Dimension,
   type Settings,
+  withPreset,
 } from "./settings";
 import type { Triangles } from "./sim/meshFormats";
 
@@ -35,6 +36,8 @@ export const runtime = $state({
   measuredK: null as number | null,
   spectrum: null as RadialSpectrum | null,
   error: null as string | null,
+  /** The browser took the GPU away (a driver reset, say); the views rebuild when it comes back. */
+  contextLost: false,
   /** Pointer position over the simulation as fractions of its width and height (y up). */
   probe: null as { x: number; y: number } | null,
   /** Set when the integration diverged; the simulation is paused at its onset. */
@@ -102,11 +105,7 @@ export function selectDimension(dimension: Dimension): void {
  * from a run that died out: its plain state is stable for every F and k.
  */
 export function applyPreset(preset: Preset): void {
-  Object.assign(settings.params, preset.params);
-  if (preset.Du !== undefined) settings.Du = preset.Du;
-  if (preset.Dv !== undefined) settings.Dv = preset.Dv;
-  if (preset.dt !== undefined) settings.dt = preset.dt;
-  settings.sweep = false;
+  Object.assign(settings, withPreset(settings, preset));
   resetSimulation();
 }
 

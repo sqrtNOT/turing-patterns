@@ -28,7 +28,8 @@ the thin tail only for rings. Rendered by the app's 3D mode.*
   while its thin tail rings from base to tip: Murray's explanation of why spotted animals so often
   have ringed tails. The tail rings because its radius is below 1.84 / k₊ (k₊ is the top of the
   unstable band), as linear theory predicts; a unit test checks the cat's tail and body against
-  that. Orbit, zoom, slice the shape open with a cut plane, and paint chemical directly onto it.
+  that. (The cat is simulated as a solid; a skin-only tail would have to be thinner, see
+  [Architecture](#architecture).) Orbit, zoom, slice the shape open with a cut plane, and paint chemical directly onto it.
 - **Paint and erase** chemical with the mouse or touch.
 - **Parameter map** coloured by linear stability regime (Turing, stable, oscillatory, saddle), with
   click-to-explore and a **sweep mode** that runs the entire map at once in the simulation.
@@ -106,8 +107,11 @@ surface by the concentration just beneath it; the brush uses the same camera on 
 voxel under the pointer.
 
 The 3D view simulates the whole volume of the shape, whereas real coat patterns form in a thin skin
-layer. For tails and legs the conclusion is the same, since it depends on the cross-section compared
-with the wavelength, and the explainer says so.
+layer. Murray's argument holds for both, but skin has the stricter limit: the first mode around a tube
+of radius r has wavenumber 1/r in a skin and 1.84/r in a solid, so clean rings are guaranteed only for
+r < 1/k₊ (about 2.3 voxels at the cat's settings) rather than r < 1.84/k₊ (about 4.2). The cat's tail
+lies between the two, so it rings here because it is solid; with these settings a skin-only cat's tail
+would not ring as cleanly. The explainer says so too.
 
 **Correctness.** The analysis layer is pure TypeScript with no DOM dependencies and is unit-tested:
 

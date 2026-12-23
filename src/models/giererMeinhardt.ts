@@ -49,7 +49,8 @@ function steadyState([, mu, kappa, sigma]: readonly number[]): Vec2 | null {
  * measuring the pattern. λ ≈ 23 voxels with a narrow unstable band
  * (k ∈ [0.15, 0.43]), so a tube with radius below 1.84 / 0.43 ≈ 4.2 voxels
  * (0.18 λ) has no unstable mode around it and can only form rings: the cat's
- * tail has a radius of 2.5 to 4 voxels from base to tip. The body, about two
+ * tail has a radius of 2.5 to 4 voxels from base to tip. (That is for the solid
+ * we simulate. In a skin the limit is 1 / 0.43 ≈ 2.3 voxels, which this tail exceeds.) The body, about two
  * wavelengths thick, forms spots. A trace of saturation makes the rings win
  * reliably from any random start.
  */

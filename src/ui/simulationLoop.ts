@@ -126,6 +126,7 @@ export class SimulationLoop<U> {
     raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
+      runtime.fps = 0;
       // The canvas is going away (say, a switch between 2D and 3D): keep what was recorded.
       this.finishRecording();
       runtime.recording = false;

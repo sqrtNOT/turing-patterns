@@ -95,9 +95,15 @@
     <p>
       Switch to <em>3D shape</em> and pick the cat to watch it happen: with Gierer–Meinhardt and one set of parameters,
       its body and head spot while its tail rings from base to tip. You can open your own 3D model (OBJ, STL, PLY or
-      glTF) to try other animals. One simplification: here the chemicals diffuse through the whole
-      volume of the shape, whereas real coat patterns are laid down in a thin layer of skin. For shapes like tails and
-      legs the conclusion is the same, because what matters is the cross-section compared with the wavelength.
+      glTF) to try other animals.
+    </p>
+    <p>
+      One simplification matters here. The chemicals diffuse through the whole volume of the shape, whereas real coat
+      patterns are laid down in a thin layer of skin. The argument is the same for skin, but its limit is stricter:
+      unrolled, the skin of a tube is a sheet <Katex tex={String.raw`2\pi r`} /> wide, so its first pattern around the tube
+      has wavenumber <Katex tex="1 / r" /> and rings are only guaranteed for <Katex tex={String.raw`r < 1 / k_{+}`} />,
+      about 2.3 voxels at these settings. The cat's tail is a little thicker than that. So a cat patterned only in its
+      skin would need a thinner tail, or a longer wavelength, to be ringed this cleanly.
     </p>
   </section>
 

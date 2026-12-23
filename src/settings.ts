@@ -4,7 +4,16 @@
  * can be unit-tested; the reactive store lives in `state.svelte.ts`.
  */
 import type { Boundary, Stencil } from './analysis/numerics';
-import { COMMON_PARAMS, DEFAULT_MODEL, getModel, MODELS, paramSpec, type ParamSpec, type ReactionModel } from './models';
+import {
+  COMMON_PARAMS,
+  DEFAULT_MODEL,
+  getModel,
+  MODELS,
+  paramSpec,
+  type ParamSpec,
+  type Preset,
+  type ReactionModel,
+} from './models';
 import { COLORMAP_IDS, type ColormapId } from './gpu/colormaps';
 import { BUILTIN_SHAPES, type ShapeId } from './sim/shapes';
 
@@ -75,6 +84,53 @@ export function defaultSettings(model: ReactionModel = DEFAULT_MODEL, dimension:
     colormap: 'viridis',
     brushRadius: 6,
   };
+}
+
+/** The complete chemistry a preset stands for: its own values over the model's defaults. */
+export function presetChemistry(
+  model: ReactionModel,
+  dimension: Dimension,
+  preset: Preset,
+): Pick<Settings, 'params' | 'Du' | 'Dv' | 'dt'> {
+  const defaults = modelDefaults(model, dimension);
+  return {
+    params: { ...defaults.params, ...preset.params },
+    Du: preset.Du ?? defaults.Du,
+    Dv: preset.Dv ?? defaults.Dv,
+    dt: preset.dt ?? defaults.dt,
+  };
+}
+
+/**
+ * Everything choosing a preset changes: its whole chemistry, plus any other
+ * control its "try this" experiment moves, so choosing it again undoes the
+ * experiment. Settings the preset has nothing to say about stay as they are.
+ */
+export function withPreset(s: Settings, preset: Preset): Settings {
+  const model = getModel(s.modelId);
+  const fresh = defaultSettings(model, s.dimension);
+  const touched = (key: string) => preset.adjusts?.includes(key) ?? false;
+  return {
+    ...s,
+    ...presetChemistry(model, s.dimension, preset),
+    sweep: false,
+    stencil: touched('stencil') ? fresh.stencil : s.stencil,
+    channel: touched('channel') ? fresh.channel : s.channel,
+    cut: touched('cut') ? fresh.cut : s.cut,
+  };
+}
+
+/** Whether the simulation is running exactly the chemistry the preset stands for. */
+export function matchesPreset(s: Settings, preset: Preset): boolean {
+  const want = presetChemistry(getModel(s.modelId), s.dimension, preset);
+  const close = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+  return (
+    !s.sweep &&
+    Object.entries(want.params).every(([key, value]) => close(s.params[key], value)) &&
+    close(s.Du, want.Du) &&
+    close(s.Dv, want.Dv) &&
+    close(s.dt, want.dt)
+  );
 }
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));

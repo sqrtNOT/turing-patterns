@@ -1,6 +1,7 @@
 <script lang="ts">
   import { live } from '../live.svelte';
   import { COMMON_PARAMS, MODELS, type Preset } from '../models';
+  import { matchesPreset } from '../settings';
   import { applyPreset, restoreDefaults, selectModel, settings } from '../state.svelte';
   import Panel from './Panel.svelte';
   import Segmented from './Segmented.svelte';
@@ -13,13 +14,7 @@
   const ratio = $derived(settings.Du > 0 ? settings.Dv / settings.Du : Infinity);
   const species = $derived(live.model.species);
 
-  const close = (a: number, b: number | undefined) => b === undefined || Math.abs(a - b) < 1e-9;
-  const matches = (preset: Preset) =>
-    !settings.sweep &&
-    Object.entries(preset.params).every(([k, v]) => close(settings.params[k], v)) &&
-    close(settings.Du, preset.Du) &&
-    close(settings.Dv, preset.Dv) &&
-    close(settings.dt, preset.dt);
+  const matches = (preset: Preset) => matchesPreset(settings, preset);
 
   /**
    * The preset whose guide is shown: the one last clicked, kept while the user

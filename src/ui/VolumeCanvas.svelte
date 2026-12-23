@@ -6,7 +6,7 @@
   import { builtinDomain, meshDomain, type Domain } from '../sim/domain';
   import { createVolumeState, raycastVolume, volumeLayout } from '../sim/volume';
   import { runtime, settings, touchTools, uploads } from '../state.svelte';
-  import CanvasFrame, { fitCanvas } from './CanvasFrame.svelte';
+  import CanvasFrame, { fitCanvas, watchContext } from './CanvasFrame.svelte';
   import { SimulationLoop } from './simulationLoop';
 
   let canvas: HTMLCanvasElement;
@@ -30,6 +30,7 @@
   });
 
   $effect(() => {
+    if (runtime.contextLost) return; // runs again once the context is back
     try {
       const instance = new Simulator3D(canvas);
       sim = instance;
@@ -83,6 +84,7 @@
   });
 
   $effect(() => fitCanvas(canvas));
+  $effect(() => watchContext(canvas));
 
   $effect(() => {
     const l = loop;

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Regime } from '../analysis/linearStability';
+  import { patternOutgrowsUniform, type Regime } from '../analysis/linearStability';
   import { live } from '../live.svelte';
   import { settings } from '../state.svelte';
   import Katex from './Katex.svelte';
@@ -18,13 +18,27 @@
     },
     oscillatory: {
       title: 'Oscillatory (Hopf) instability',
-      body: 'The uniform state is unstable even without diffusion (tr J > 0), so expect oscillations and waves rather than a still pattern.',
+      body: 'The uniform state is unstable even without diffusion (tr J > 0), and no wavelength grows faster than the whole field moving together, so expect oscillations rather than a still pattern.',
     },
     saddle: {
       title: 'Saddle',
       body: 'The uniform state is unstable even without diffusion (det J < 0).',
     },
   };
+
+  const PATTERN_WINS = {
+    title: 'Oscillatory (Hopf), but patterns grow faster',
+    body: 'The uniform state is unstable even without diffusion (tr J > 0). But with diffusion, the peak in the dispersion plot grows faster than the uniform state does, so a still pattern usually wins, perhaps after a wobble.',
+  };
+
+  const verdict = $derived.by(() => {
+    const J = live.jacobian;
+    if (!J || !live.turing) return null;
+    const { regime } = live.turing;
+    return regime === 'oscillatory' && patternOutgrowsUniform(J, settings.Du, settings.Dv)
+      ? PATTERN_WINS
+      : VERDICTS[regime];
+  });
 
   const conditions = $derived.by(() => {
     const t = live.turing;
@@ -55,9 +69,8 @@
     <Katex tex={eq} display />
   {/each}
 
-  {#if live.steadyState && live.turing}
+  {#if live.steadyState && live.turing && verdict}
     {@const [us, vs] = live.steadyState}
-    {@const verdict = VERDICTS[live.turing.regime]}
     <p class="label">Uniform steady state and its Jacobian</p>
     <Katex tex={String.raw`(${live.model.species[0]}^*, ${live.model.species[1]}^*) = (${n(us)},\ ${n(vs)})`} display />
     <Katex tex={jacobianTex} display />

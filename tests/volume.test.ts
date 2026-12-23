@@ -93,6 +93,9 @@ describe('shapes', () => {
     for (const point of tail) {
       expect(depth(...point)).toBeLessThan(ringRadius);
       expect(depth(...point)).toBeGreaterThan(1.84 / smallBand[1]);
+      // The explainer's caveat: in a skin the first mode around has k·r = 1,
+      // and this tail is too thick for that stricter limit.
+      expect(depth(...point)).toBeGreaterThan(1 / kMax);
     }
     // Body: spots in every direction. Distances are clamped, so count its
     // thickness side to side, its thinnest direction, through the middle.

@@ -58,9 +58,21 @@ export function dispersionCurve(J: Mat2, Du: number, Dv: number, kMax: number, s
 }
 
 /**
+ * Whether some pattern (k > 0) grows faster than the uniform state (k = 0)
+ * does, among the wavelengths a grid can hold (k ≤ π). It tells apart the two
+ * outcomes of an oscillatory state: a pattern that outruns the oscillation, or
+ * the whole field oscillating.
+ */
+export function patternOutgrowsUniform(J: Mat2, Du: number, Dv: number): boolean {
+  const { fastestK, fastestGrowth } = dispersionCurve(J, Du, Dv, Math.PI, 512);
+  return fastestK > 0 && fastestGrowth > 0;
+}
+
+/**
  * - stable:      every mode decays; no pattern can grow from small noise.
  * - turing:      stable without diffusion, but a band of k > 0 grows.
- * - oscillatory: tr J > 0, unstable even without diffusion (Hopf).
+ * - oscillatory: tr J > 0, unstable even without diffusion (Hopf). A pattern
+ *                can still outgrow it; see `patternOutgrowsUniform`.
  * - saddle:      det J < 0, unstable even without diffusion.
  */
 export type Regime = 'stable' | 'turing' | 'oscillatory' | 'saddle';

@@ -1,4 +1,6 @@
 <script lang="ts" module>
+  import { runtime } from '../state.svelte';
+
   /** Keeps a canvas's drawing buffer matched to its size on screen. Returns a cleanup function. */
   export function fitCanvas(canvas: HTMLCanvasElement): () => void {
     const observer = new ResizeObserver(([entry]) => {
@@ -10,11 +12,34 @@
     observer.observe(canvas);
     return () => observer.disconnect();
   }
+
+  /**
+   * Mirrors the canvas's WebGL context being lost and restored into
+   * `runtime.contextLost`. Everything on the GPU dies with the context, so the
+   * views drop their simulator on loss and build a new one on return.
+   * Returns a cleanup function.
+   */
+  export function watchContext(canvas: HTMLCanvasElement): () => void {
+    const onlost = (e: Event) => {
+      e.preventDefault(); // without this the browser never gives the context back
+      runtime.contextLost = true;
+    };
+    const onrestored = () => {
+      runtime.error = null;
+      runtime.contextLost = false;
+    };
+    canvas.addEventListener('webglcontextlost', onlost);
+    canvas.addEventListener('webglcontextrestored', onrestored);
+    return () => {
+      canvas.removeEventListener('webglcontextlost', onlost);
+      canvas.removeEventListener('webglcontextrestored', onrestored);
+      runtime.contextLost = false;
+    };
+  }
 </script>
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { runtime } from '../state.svelte';
   import BlowupNotice from './BlowupNotice.svelte';
 
   /** The square frame around a simulation view, with its overlays. */
@@ -23,7 +48,14 @@
 
 <div class="frame">
   {@render children()}
-  {#if runtime.blowup}
+  {#if runtime.contextLost}
+    <div class="error" role="alert">
+      <strong>The graphics card stopped responding to this page.</strong>
+      <p>The simulation restarts from fresh noise or seeds as soon as the browser gives it back.</p>
+      <p>If nothing happens, reload the page. A smaller grid or fewer steps per frame is easier on the card.</p>
+      <p><button onclick={() => location.reload()}>Reload</button></p>
+    </div>
+  {:else if runtime.blowup}
     <BlowupNotice />
   {/if}
   {#if runtime.error}
@@ -60,6 +92,7 @@
     padding: 24px;
     text-align: center;
     color: var(--muted);
+    background: var(--surface);
   }
   .error strong {
     color: var(--text);
