@@ -19,6 +19,7 @@ uniform vec3 u_camRight;
 uniform vec3 u_camUp;
 uniform float u_tanHalfFov;
 uniform float u_aspect;
+uniform bool u_skin;       // the chemistry runs only in a thin skin
 uniform float u_cut;       // world z beyond which the shape is cut away
 
 in vec2 v_uv;
@@ -42,6 +43,22 @@ vec4 sampleVolume(vec3 world) {
   int z0 = int(floor(z));
   int z1 = min(z0 + 1, u_n - 1);
   return mix(slice(v.xy, z0), slice(v.xy, z1), fract(z));
+}
+
+// Mean of the live voxels around a point; w is how much of it is live.
+vec4 skinAverage(vec3 world) {
+  vec3 p = (world + 0.5) * float(u_n) - 0.5;
+  ivec3 b = ivec3(floor(p));
+  vec3 f = p - vec3(b);
+  vec4 sum = vec4(0.0);
+  for (int i = 0; i < 8; i++) {
+    ivec3 corner = ivec3(i & 1, (i >> 1) & 1, i >> 2);
+    vec3 m = mix(1.0 - f, f, vec3(corner));
+    ivec3 v = clamp(b + corner, ivec3(0), ivec3(u_n - 1));
+    vec4 s = texelFetch(u_state, ivec2((v.z % u_tilesX) * u_n + v.x, (v.z / u_tilesX) * u_n + v.y), 0);
+    if (s.w > 0.5) sum += m.x * m.y * m.z * vec4(s.xyz, 1.0);
+  }
+  return vec4(sum.xyz / max(sum.w, 1e-6), sum.w);
 }
 
 float boxDistance(vec3 p) {
@@ -112,6 +129,17 @@ void main() {
   // Read the chemistry a little below the surface: the voxels just outside are
   // frozen and would otherwise bleed into the colour.
   vec4 s = sampleVolume(p - normal * 1.5 * voxel);
+  if (u_skin) {
+    // Only the skin holds any chemistry: average its voxels, and show the
+    // hollow behind it, where the shape is cut open, as bare grey.
+    vec4 mean = skinAverage(p - normal * voxel);
+    if (mean.w < 0.05) {
+      float shade = 0.4 + 0.6 * max(dot(normal, normalize(-u_camForward + 0.6 * u_camUp)), 0.0);
+      outColor = vec4(vec3(0.16, 0.17, 0.20) * shade, 1.0);
+      return;
+    }
+    s = mean;
+  }
   float x = u_channel == 0 ? s.x : s.y;
   float k = clamp((x - u_range.x) / (u_range.y - u_range.x), 0.0, 1.0);
   vec3 albedo = texture(u_lut, vec2(k, 0.5)).rgb;

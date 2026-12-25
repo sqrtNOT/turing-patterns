@@ -15,7 +15,9 @@ import {
   type ReactionModel,
 } from './models';
 import { COLORMAP_IDS, type ColormapId } from './gpu/colormaps';
+import type { VolumeLook } from './gpu/Simulator3D';
 import { BUILTIN_SHAPES, type ShapeId } from './sim/shapes';
+import type { Filling } from './sim/volume';
 
 export const GRID_SIZES = [128, 256, 512, 1024] as const;
 export type GridSize = (typeof GRID_SIZES)[number];
@@ -46,6 +48,10 @@ export interface Settings {
   volumeSize: VolumeSize;
   /** Cut plane position, 0 (everything cut away) to 1 (no cut). */
   cut: number;
+  /** Whether the chemistry fills a 3D shape or runs only in its skin. */
+  filling: Filling;
+  /** How 3D shapes are drawn. */
+  look: VolumeLook;
   channel: 0 | 1;
   colormap: ColormapId;
   brushRadius: number;
@@ -80,6 +86,8 @@ export function defaultSettings(model: ReactionModel = DEFAULT_MODEL, dimension:
     shape: 'cat',
     volumeSize: 128,
     cut: 1,
+    filling: 'solid',
+    look: 'glass',
     channel: model.display.channel,
     colormap: 'viridis',
     brushRadius: 6,
@@ -144,6 +152,8 @@ export function encodeSettings(s: Settings): string {
     q.set('shape', s.shape);
     q.set('vol', String(s.volumeSize));
     q.set('cut', String(s.cut));
+    q.set('fill', s.filling);
+    q.set('look', s.look);
   }
   for (const [key, value] of Object.entries(s.params)) q.set(key, String(value));
   for (const key of NUMERIC_KEYS) q.set(key, String(s[key]));
@@ -204,6 +214,10 @@ export function decodeSettings(hash: string): Settings | null {
   if (vol) s.volumeSize = vol;
   const cut = num('cut');
   if (cut !== null) s.cut = clamp(cut, 0, 1);
+  const filling = q.get('fill');
+  if (filling === 'solid' || filling === 'skin') s.filling = filling;
+  const look = q.get('look');
+  if (look === 'glass' || look === 'solid') s.look = look;
   const range = q.get('range')?.split(',').map(Number);
   if (range?.length === 4 && range.every(Number.isFinite)) {
     const fit = (a: number, b: number, spec: ParamSpec): [number, number] => {

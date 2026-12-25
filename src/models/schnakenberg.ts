@@ -109,5 +109,5 @@ export const schnakenberg: ReactionModel = {
     return [u * 1.5, v * 0.5];
   },
   initialCondition: 'noise',
-  display: { channel: 0, ranges: [[0.2, 3], [0.35, 1.15]] },
+  display: { channel: 0, ranges: [[0.2, 3], [0.35, 1.15]], wax: [0.52, 0.68] },
 };

@@ -150,5 +150,5 @@ export const grayScott: ReactionModel = {
   baseState: () => [1, 0],
   seedState: () => [0.5, 0.25],
   initialCondition: 'seeds',
-  display: { channel: 1, ranges: [[0.2, 1], [0, 0.45]] },
+  display: { channel: 1, ranges: [[0.2, 1], [0, 0.45]], wax: [0.72, 0.6] },
 };

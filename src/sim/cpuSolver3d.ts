@@ -11,7 +11,7 @@ export interface VolumeStepConfig {
 
 /**
  * Double-precision reference for the 3D step shader: a 7-point Laplacian
- * inside the domain (sdf < 0), with no flux through its surface or the grid
+ * over the live voxels, with no flux out of them, through the grid
  * edges (a missing neighbour is replaced by the voxel itself).
  */
 export class CpuSolver3D {
@@ -37,7 +37,7 @@ export class CpuSolver3D {
           const i = voxelIndex(n, x, y, z);
           this.u[i] = atlas[a];
           this.v[i] = atlas[a + 1];
-          this.inside[i] = atlas[a + 2] < 0 ? 1 : 0;
+          this.inside[i] = atlas[a + 3] > 0 ? 1 : 0;
         }
       }
     }

@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import { cameraBasis, defaultCamera, orbit, rayDirection, zoom, type Vec3 } from '../gpu/camera';
   import { Simulator3D, type VolumeStepUniforms } from '../gpu/Simulator3D';
+  import { QualityGovernor, QUALITY_LEVELS } from '../gpu/quality';
   import { getModel, packParams } from '../models';
   import { builtinDomain, meshDomain, type Domain } from '../sim/domain';
   import { createVolumeState, raycastVolume, volumeLayout } from '../sim/volume';
@@ -14,6 +15,20 @@
   let loop: SimulationLoop<VolumeStepUniforms> | null = $state.raw(null);
   let seed = 1;
   const camera = defaultCamera();
+
+  /** Eases the work off on devices that can't keep up, until the workload changes. */
+  const governor = new QualityGovernor();
+  let quality = $state.raw(QUALITY_LEVELS[0]);
+  function applyQuality() {
+    quality = governor.quality;
+    runtime.eased = governor.level > 0;
+  }
+  $effect(() => {
+    void [domain, settings.filling, settings.modelId, settings.stepsPerFrame, settings.look, runtime.slowMotion];
+    governor.reset();
+    untrack(applyQuality);
+    return () => (runtime.eased = false);
+  });
 
   /** World z of the cut plane: the slider's 0…1 spans the grid, and 1 cuts nothing. */
   const cutPlane = () => settings.cut - 0.5;
@@ -33,10 +48,16 @@
     if (runtime.contextLost) return; // runs again once the context is back
     try {
       const instance = new Simulator3D(canvas);
+      governor.startAt(instance.software ? QUALITY_LEVELS.length - 1 : 0);
+      untrack(applyQuality);
       sim = instance;
       loop = new SimulationLoop({
         engine: instance,
         canvas,
+        stepShare: () => quality.steps,
+        onFps: (fps) => {
+          if (governor.sample(fps)) applyQuality();
+        },
         uniforms: () => ({
           params: packParams(getModel(settings.modelId), settings.params),
           Du: settings.Du,
@@ -45,8 +66,11 @@
         }),
         render: () =>
           instance.render({
+            look: settings.look,
+            filling: settings.filling,
             channel: settings.channel,
             range: getModel(settings.modelId).display.ranges[settings.channel],
+            wax: getModel(settings.modelId).display.wax[settings.channel],
             colormap: settings.colormap,
             camera: cameraBasis(camera),
             cut: cutPlane(),
@@ -68,22 +92,24 @@
     sim?.setModel(getModel(id));
   });
 
-  // Fresh initial condition on model, shape, grid size or explicit reset.
+  // Fresh initial condition on model, shape, filling, grid size or explicit reset.
   $effect(() => {
     const s = sim;
     const l = loop;
     const d = domain;
+    const filling = settings.filling;
     const model = getModel(settings.modelId);
     void runtime.resetCount;
     if (!s || !l) return;
     untrack(() => {
       const layout = volumeLayout(d.n);
-      s.load(createVolumeState(model, settings.params, layout, d.sdf, seed++), layout);
+      s.load(createVolumeState(model, settings.params, layout, d.sdf, seed++, filling), layout);
       l.restarted();
     });
   });
 
-  $effect(() => fitCanvas(canvas));
+  // Drawn a little finer than the screen, which smooths the edges.
+  $effect(() => fitCanvas(canvas, Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2) * quality.resolution));
   $effect(() => watchContext(canvas));
 
   $effect(() => {

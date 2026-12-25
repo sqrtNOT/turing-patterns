@@ -31,8 +31,8 @@ test('the GPU shaders agree with the CPU reference', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'Verify GPU against CPU reference' }).click();
   const results = page.locator('.selftest span');
-  // Three models, each in 2D and in 3D.
-  await expect(results).toHaveCount(6, { timeout: 90_000 });
+  // Three models, each in 2D, in a solid and in a skin.
+  await expect(results).toHaveCount(9, { timeout: 90_000 });
   for (const result of await results.all()) {
     await expect(result).toHaveClass(/pass/);
   }
@@ -44,6 +44,18 @@ test('runs a model inside the cat', async ({ page }) => {
   await page.goto('./#model=gray-scott&dim=3d&shape=cat&vol=64');
   await expect(page.getByRole('radio', { name: '3D shape' })).toHaveAttribute('aria-checked', 'true');
   await expect.poll(() => steps(page), { timeout: 60_000 }).toBeGreaterThan(200);
+  expect(errors).toEqual([]);
+});
+
+test('the 3D view switches between see-through and opaque, and between body and skin', async ({ page }) => {
+  const errors = watchForErrors(page);
+  await page.goto('./#model=gray-scott&dim=3d&shape=sphere&vol=64');
+  await expect(page).toHaveURL(/fill=solid&look=glass/);
+  await page.getByRole('radio', { name: 'Only the skin' }).click();
+  await expect(page.getByText('The inside is empty')).toBeVisible();
+  await page.getByRole('radio', { name: 'Opaque' }).click();
+  await expect(page).toHaveURL(/fill=skin&look=solid/, { timeout: 30_000 }); // software rendering is slow to respond
+  await expect.poll(() => steps(page), { timeout: 60_000 }).toBeGreaterThan(50);
   expect(errors).toEqual([]);
 });
 
@@ -70,7 +82,7 @@ test("choosing a preset again undoes its experiment", async ({ page }) => {
 // In 2D the starting noise is too faint to see, so give the pattern time to grow.
 for (const [view, hash, grown] of [
   ['2D', '#model=schnakenberg&grid=128', 4_000],
-  ['3D', '#model=gray-scott&dim=3d&shape=sphere&vol=64', 100],
+  ['3D', '#model=gray-scott&dim=3d&shape=sphere&vol=64&look=solid', 100],
 ] as const) {
   test(`the ${view} view recovers when the browser takes the GPU away`, async ({ page }) => {
     const errors = watchForErrors(page);
@@ -212,7 +224,7 @@ test('a 3D model dropped on the view becomes the domain', async ({ page }) => {
 });
 
 test('the file picker opens PLY and explains files it cannot read', async ({ page }) => {
-  await page.goto('./#model=schnakenberg&dim=3d&vol=64');
+  await page.goto('./#model=schnakenberg&dim=3d&vol=64&look=solid');
   const picker = page.locator('#mesh-upload');
   await picker.setInputFiles({ name: 'cube.ply', mimeType: 'text/plain', buffer: Buffer.from(cubePly()) });
   await expect(page).toHaveURL(/shape=mesh/);

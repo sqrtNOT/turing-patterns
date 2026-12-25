@@ -99,6 +99,10 @@ export interface ReactionModel {
   seedState(p: readonly number[]): Vec2;
   /** 'seeds': base state plus square seeds. 'noise': steady state plus small noise. */
   readonly initialCondition: 'seeds' | 'noise';
-  /** Default channel to show, and a colour range for each channel [u, v]. */
-  readonly display: { readonly channel: 0 | 1; readonly ranges: readonly [Vec2, Vec2] };
+  /**
+   * Default channel to show, and a colour range for each channel [u, v]. In
+   * the 3D lava-lamp look a chemical turns to wax above its `wax` level, a
+   * fraction of its colour range chosen so the pattern's blobs stay apart.
+   */
+  readonly display: { readonly channel: 0 | 1; readonly ranges: readonly [Vec2, Vec2]; readonly wax: Vec2 };
 }

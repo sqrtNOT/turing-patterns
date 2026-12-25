@@ -98,12 +98,13 @@
       glTF) to try other animals.
     </p>
     <p>
-      One simplification matters here. The chemicals diffuse through the whole volume of the shape, whereas real coat
-      patterns are laid down in a thin layer of skin. The argument is the same for skin, but its limit is stricter:
+      One simplification matters here. By default the chemicals diffuse through the whole volume of the shape, whereas
+      real coat patterns are laid down in a thin layer of skin. The argument is the same for skin, but its limit is stricter:
       unrolled, the skin of a tube is a sheet <Katex tex={String.raw`2\pi r`} /> wide, so its first pattern around the tube
       has wavenumber <Katex tex="1 / r" /> and rings are only guaranteed for <Katex tex={String.raw`r < 1 / k_{+}`} />,
       about 2.3 voxels at these settings. The cat's tail is a little thicker than that. So a cat patterned only in its
-      skin would need a thinner tail, or a longer wavelength, to be ringed this cleanly.
+      skin would need a thinner tail, or a longer wavelength, to be ringed this cleanly. Set <em>Chemistry runs in</em> to
+      <em>Only the skin</em> to see it: the inside empties, and the tail's rings start to break up.
     </p>
   </section>
 
@@ -120,10 +121,10 @@
       single texture, so each step is still one pass, now with a 7-point Laplacian (stable for
       <Katex tex={String.raw`\Delta t < \Delta x^2 / (6D)`} />). Each voxel also stores its signed distance to the shape's
       surface. Voxels outside are frozen, and a neighbour outside the shape counts as equal to the voxel itself, so no
-      chemical leaks through the surface. An uploaded mesh is voxelised by casting rays along all three axes and voting,
+      chemical leaks through the surface. In skin mode the voxels deeper than two are frozen as well. An uploaded mesh is voxelised by casting rays along all three axes and voting,
       which copes with small holes and overlapping parts; a distance transform then turns the voxels into a smooth
-      surface. The picture is drawn by sphere tracing that distance field and colouring the surface by the concentration
-      just beneath it.
+      surface. The see-through picture follows each ray through the glass until it meets wax, drawn wherever the
+      concentration is high; the opaque one stops at the surface and colours it by the concentration just beneath.
     </p>
   </section>
 

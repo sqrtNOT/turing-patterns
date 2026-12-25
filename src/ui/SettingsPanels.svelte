@@ -3,7 +3,7 @@
   import { live } from '../live.svelte';
   import { COMMON_PARAMS } from '../models';
   import { GRID_SIZES, VOLUME_SIZES } from '../settings';
-  import { settings } from '../state.svelte';
+  import { runtime, settings } from '../state.svelte';
   import Panel from './Panel.svelte';
   import Segmented from './Segmented.svelte';
   import Slider from './Slider.svelte';
@@ -20,6 +20,9 @@
 
 <Panel title="Simulation" blurb="Speed, time step and how space is discretised." collapsible bind:open={panels.simulation}>
   <Slider {...stepsPerFrame} bind:value={settings.stepsPerFrame} />
+  {#if runtime.eased}
+    <p class="eased">Running at reduced speed or detail to stay smooth on this device. Fewer voxels helps most.</p>
+  {/if}
   <Slider {...dt} warning={dtWarning} control="dt" bind:value={settings.dt} />
   {#if settings.dimension === '2d'}
     <div class="field" {@attach spot('stencil')}>
@@ -76,22 +79,24 @@
       bind:value={settings.channel}
     />
   </div>
-  <div class="field">
-    <span class="field-label">Colour map</span>
-    <div class="swatches" role="radiogroup" aria-label="Colour map">
-      {#each COLORMAP_IDS as id (id)}
-        <button
-          role="radio"
-          aria-checked={settings.colormap === id}
-          aria-label={id}
-          title={id}
-          class:active={settings.colormap === id}
-          style:background-image={colormapCss(id)}
-          onclick={() => (settings.colormap = id)}
-        ></button>
-      {/each}
+  {#if settings.dimension === '2d' || settings.look === 'solid'}
+    <div class="field">
+      <span class="field-label">Colour map</span>
+      <div class="swatches" role="radiogroup" aria-label="Colour map">
+        {#each COLORMAP_IDS as id (id)}
+          <button
+            role="radio"
+            aria-checked={settings.colormap === id}
+            aria-label={id}
+            title={id}
+            class:active={settings.colormap === id}
+            style:background-image={colormapCss(id)}
+            onclick={() => (settings.colormap = id)}
+          ></button>
+        {/each}
+      </div>
     </div>
-  </div>
+  {/if}
   <Slider
     label="Brush size"
     tex="r"
@@ -107,6 +112,12 @@
 <style>
   .field {
     margin-top: 14px;
+  }
+  .eased {
+    margin: 6px 0 0;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    color: var(--muted);
   }
   .field-label {
     display: block;

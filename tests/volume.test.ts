@@ -7,7 +7,17 @@ import { fillFraction, signedDistance, squaredDistanceTransform, voxelizeMesh } 
 import { parseObj } from '../src/sim/meshFormats';
 import { builtinDomain } from '../src/sim/domain';
 import { shapeSdf } from '../src/sim/shapes';
-import { atlasIndex, createVolumeState, raycastVolume, volumeLayout, voxelIndex } from '../src/sim/volume';
+import {
+  atlasIndex,
+  BLOCK,
+  createVolumeState,
+  footOf,
+  occupiedBlocks,
+  raycastVolume,
+  SKIN_DEPTH,
+  volumeLayout,
+  voxelIndex,
+} from '../src/sim/volume';
 
 /** A closed, outward-facing UV sphere as an OBJ string. */
 function sphereObj(cx = 0, cy = 0, cz = 0, r = 1, seg = 24): string {
@@ -214,5 +224,52 @@ describe('raycastVolume', () => {
     const hit = raycastVolume(sdf, n, [0, 0, 2], [0, 0, -1], 0);
     expect(hit![2]).toBeLessThanOrEqual(n / 2);
     expect(hit![2]).toBeGreaterThan(n / 2 - 1);
+  });
+});
+
+describe('the parts of the grid a step visits', () => {
+  const n = 64;
+  const layout = volumeLayout(n);
+  const model = getModel('gierer-meinhardt');
+  const atlasFor = (shape: 'cat' | 'sphere') =>
+    createVolumeState(model, model.volumeDefaults.params, layout, builtinDomain(shape, n).sdf);
+
+  it('cover every voxel of the shape, and little else', () => {
+    const atlas = atlasFor('cat');
+    const corners = occupiedBlocks(atlas, layout);
+    const covered = new Set<number>();
+    for (let i = 0; i < corners.length; i += 2) {
+      for (let y = 0; y < BLOCK; y++)
+        for (let x = 0; x < BLOCK; x++) covered.add((corners[i + 1] + y) * layout.width + corners[i] + x);
+    }
+    for (let t = 0; t < layout.width * layout.height; t++) {
+      if (atlas[4 * t + 2] < 0) expect(covered.has(t)).toBe(true);
+    }
+    expect(covered.size / (layout.width * layout.height)).toBeLessThan(0.25);
+  });
+
+  it('a skin is a thin connected shell with nothing alive behind it', () => {
+    const atlas = createVolumeState(model, model.volumeDefaults.params, layout, builtinDomain('cat', n).sdf, 1, 'skin');
+    const live = new Set<number>();
+    for (let z = 0; z < n; z++)
+      for (let y = 0; y < n; y++)
+        for (let x = 0; x < n; x++) {
+          const a = 4 * atlasIndex(layout, x, y, z);
+          if (atlas[a + 3] === 0) continue;
+          live.add(voxelIndex(n, x, y, z));
+          expect(atlas[a + 2]).toBeLessThan(0);
+          expect(atlas[a + 2]).toBeGreaterThanOrEqual(-SKIN_DEPTH);
+        }
+    // Diffusion reaches (nearly) all of it from any one point.
+    const reached = new Set([live.values().next().value!]);
+    for (const i of reached) for (const d of [1, -1, n, -n, n * n, -n * n]) if (live.has(i + d)) reached.add(i + d);
+    expect(reached.size / live.size).toBeGreaterThan(0.99);
+  });
+
+  it('the lamp foot sits just under the shape', () => {
+    const foot = footOf(atlasFor('sphere'), layout);
+    expect(foot.y).toBeLessThan(-0.42);
+    expect(foot.y).toBeGreaterThan(-0.46);
+    expect(foot.radius).toBeCloseTo(0.47);
   });
 });

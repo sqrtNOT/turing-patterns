@@ -32,6 +32,8 @@ export const runtime = $state({
   slowMotion: false,
   steps: 0,
   fps: 0,
+  /** The 3D view is drawing or computing less than asked, to stay smooth on this device. */
+  eased: false,
   /** Measured from the running pattern by FFT; null until a pattern emerges. */
   measuredK: null as number | null,
   spectrum: null as RadialSpectrum | null,
@@ -76,6 +78,8 @@ function switchTo(id: string, dimension: Dimension): void {
     shape,
     volumeSize,
     cut,
+    filling,
+    look,
   } = settings;
   Object.assign(settings, defaultSettings(getModel(id), dimension), {
     gridSize,
@@ -86,6 +90,8 @@ function switchTo(id: string, dimension: Dimension): void {
     shape,
     volumeSize,
     cut,
+    filling,
+    look,
   });
   resetSimulation();
 }
@@ -115,6 +121,7 @@ export function showCat(): void {
   settings.shape = 'cat';
   settings.volumeSize = 128;
   settings.cut = 1;
+  settings.filling = 'solid';
   runtime.running = true;
 }
 

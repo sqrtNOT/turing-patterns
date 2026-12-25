@@ -50,7 +50,7 @@ export const TOUR: readonly TourStep[] = [
   },
   {
     title: 'Try a shape',
-    text: 'James Murray argued that this is why spotted cats often have ringed tails. Here the chemistry runs inside a cat: the wide body has room for spots, the thin tail only for rings. Drag to turn it, scroll to zoom, or drop your own mesh on it.',
+    text: 'James Murray argued that this is why spotted cats often have ringed tails. Here the chemistry runs inside a glass cat, and turns to wax where the activator is concentrated: the wide body has room for blobs, the thin tail only for rings. Drag to turn it, scroll to zoom, or drop your own mesh on it.',
     enter: showCat,
   },
 ];

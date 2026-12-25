@@ -16,8 +16,8 @@ const MAX_REPLAY = 4000;
 /** Slow motion divides the steps per frame by this. */
 const SLOW_MOTION = 8;
 
-const stepsPerFrame = () =>
-  runtime.slowMotion ? Math.max(1, Math.round(settings.stepsPerFrame / SLOW_MOTION)) : settings.stepsPerFrame;
+const stepsPerFrame = (share: number) =>
+  Math.max(1, Math.round((settings.stepsPerFrame * share) / (runtime.slowMotion ? SLOW_MOTION : 1)));
 
 const fileName = (extension: string) => `turing-${settings.modelId}-${settings.dimension}-${runtime.steps}.${extension}`;
 
@@ -29,6 +29,10 @@ export interface LoopHooks<U> {
   render(): void;
   /** Runs after each frame that stepped without trouble. */
   analyse?(frame: number, singleStep: boolean): void;
+  /** Fraction of the chosen steps per frame to run, on devices that can't manage them all. */
+  stepShare?(): number;
+  /** Called with each frame-rate reading, about twice a second. */
+  onFps?(fps: number): void;
 }
 
 /**
@@ -103,7 +107,7 @@ export class SimulationLoop<U> {
             engine.adoptProbeAsCheckpoint();
             this.checkpointSteps = this.probeSteps;
           }
-          const count = stepsPerFrame();
+          const count = stepsPerFrame(this.hooks.stepShare?.() ?? 1);
           engine.step(count, u);
           runtime.steps += count;
           if (engine.startHealthProbe()) this.probeSteps = runtime.steps;
@@ -118,7 +122,9 @@ export class SimulationLoop<U> {
       this.updateRecording();
       fpsFrames++;
       if (now - fpsSince > 500) {
-        runtime.fps = Math.round((1000 * fpsFrames) / (now - fpsSince));
+        const fps = (1000 * fpsFrames) / (now - fpsSince);
+        runtime.fps = Math.round(fps);
+        if (!runtime.recording) this.hooks.onFps?.(fps);
         fpsFrames = 0;
         fpsSince = now;
       }

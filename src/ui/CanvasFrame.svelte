@@ -1,13 +1,18 @@
 <script lang="ts" module>
   import { runtime } from '../state.svelte';
 
-  /** Keeps a canvas's drawing buffer matched to its size on screen. Returns a cleanup function. */
-  export function fitCanvas(canvas: HTMLCanvasElement): () => void {
+  /**
+   * Keeps a canvas's drawing buffer matched to its size on screen. `density` is
+   * how many of its pixels to draw per CSS pixel. Returns a cleanup function.
+   */
+  export function fitCanvas(
+    canvas: HTMLCanvasElement,
+    density = Math.min(window.devicePixelRatio || 1, 2),
+  ): () => void {
     const observer = new ResizeObserver(([entry]) => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const box = entry.contentBoxSize[0];
-      canvas.width = Math.round(box.inlineSize * dpr);
-      canvas.height = Math.round(box.blockSize * dpr);
+      canvas.width = Math.round(box.inlineSize * density);
+      canvas.height = Math.round(box.blockSize * density);
     });
     observer.observe(canvas);
     return () => observer.disconnect();

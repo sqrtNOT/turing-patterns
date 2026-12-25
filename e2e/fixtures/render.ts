@@ -6,12 +6,12 @@
  */
 import { cameraBasis } from '../../src/gpu/camera';
 import { Simulator } from '../../src/gpu/Simulator';
-import { Simulator3D } from '../../src/gpu/Simulator3D';
+import { Simulator3D, type VolumeLook } from '../../src/gpu/Simulator3D';
 import { getModel, packParams, presetsFor, type ReactionModel } from '../../src/models';
 import { builtinDomain } from '../../src/sim/domain';
 import { createInitialState } from '../../src/sim/initialState';
 import type { BuiltinShape } from '../../src/sim/shapes';
-import { createVolumeState, volumeLayout } from '../../src/sim/volume';
+import { createVolumeState, volumeLayout, type Filling } from '../../src/sim/volume';
 
 const BATCH = 500;
 const SEED = 1;
@@ -64,6 +64,8 @@ export async function renderShape(
   presetName: string,
   shape: BuiltinShape,
   steps: number,
+  look: VolumeLook = 'solid',
+  filling: Filling = 'solid',
   n = 64,
 ): Promise<string> {
   const model = getModel(modelId);
@@ -75,12 +77,15 @@ export async function renderShape(
   const sim = new Simulator3D(canvas);
   try {
     sim.setModel(model);
-    sim.load(createVolumeState(model, values, layout, builtinDomain(shape, n).sdf, SEED), layout);
+    sim.load(createVolumeState(model, values, layout, builtinDomain(shape, n).sdf, SEED, filling), layout);
     await run((count) => sim.step(count, uniforms), steps);
     const channel = model.display.channel;
     sim.render({
+      look,
+      filling,
       channel,
       range: model.display.ranges[channel],
+      wax: model.display.wax[channel],
       colormap: 'viridis',
       camera: cameraBasis({ yaw: -0.85, pitch: 0.2, distance: 1.6, fov: (40 * Math.PI) / 180 }),
       cut: 1,

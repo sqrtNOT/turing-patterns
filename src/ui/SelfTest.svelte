@@ -8,7 +8,7 @@
   function run() {
     error = null;
     try {
-      results = MODELS.flatMap((m) => [runGpuSelfTest(m.id), runGpuSelfTest3D(m.id)]);
+      results = MODELS.flatMap((m) => [runGpuSelfTest(m.id), runGpuSelfTest3D(m.id), runGpuSelfTest3D(m.id, 'skin')]);
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     }

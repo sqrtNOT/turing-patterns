@@ -3,7 +3,7 @@ import { CpuSolver } from '../sim/cpuSolver';
 import { CpuSolver3D } from '../sim/cpuSolver3d';
 import { createInitialState } from '../sim/initialState';
 import { shapeSdf } from '../sim/shapes';
-import { atlasIndex, createVolumeState, volumeLayout, voxelIndex } from '../sim/volume';
+import { atlasIndex, createVolumeState, volumeLayout, voxelIndex, type Filling } from '../sim/volume';
 import { Simulator } from './Simulator';
 import { Simulator3D } from './Simulator3D';
 
@@ -63,7 +63,13 @@ export function runGpuSelfTest(modelId: string, steps = 200, n = 32, tolerance =
  * which exercises the atlas layout and the no-flux surface as well as the
  * reaction term. The step is kept below the 7-point stability limit.
  */
-export function runGpuSelfTest3D(modelId: string, steps = 200, n = 16, tolerance = 1e-3): SelfTestResult {
+export function runGpuSelfTest3D(
+  modelId: string,
+  filling: Filling = 'solid',
+  steps = 200,
+  n = 16,
+  tolerance = 1e-3,
+): SelfTestResult {
   const model = getModel(modelId);
   const values = model.defaults.params;
   const config = {
@@ -75,7 +81,7 @@ export function runGpuSelfTest3D(modelId: string, steps = 200, n = 16, tolerance
   };
 
   const layout = volumeLayout(n);
-  const atlas = createVolumeState(model, values, layout, shapeSdf('sphere', n), 7);
+  const atlas = createVolumeState(model, values, layout, shapeSdf('sphere', n), 7, filling);
   const cpu = new CpuSolver3D(layout, atlas);
   cpu.step(config, steps);
 
@@ -98,7 +104,7 @@ export function runGpuSelfTest3D(modelId: string, steps = 200, n = 16, tolerance
         }
       }
     }
-    return { model: `${model.name} (3D)`, steps, maxError, passed: maxError < tolerance, format: gpu.format.label };
+    return { model: `${model.name} (${filling === 'skin' ? '3D skin' : '3D'})`, steps, maxError, passed: maxError < tolerance, format: gpu.format.label };
   } finally {
     gpu.dispose();
     gpu.gl.getExtension('WEBGL_lose_context')?.loseContext();

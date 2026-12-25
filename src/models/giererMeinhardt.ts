@@ -200,5 +200,5 @@ export const giererMeinhardt: ReactionModel = {
     return [a * 2, h];
   },
   initialCondition: 'noise',
-  display: { channel: 0, ranges: [[0, 5], [0, 4]] },
+  display: { channel: 0, ranges: [[0, 5], [0, 4]], wax: [0.52, 0.6] },
 };

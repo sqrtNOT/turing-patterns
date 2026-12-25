@@ -61,6 +61,37 @@
       <p class="note">OBJ, STL, PLY or glTF (.glb), or drop the file on the view. It stays in this browser.</p>
     </div>
 
+    <div class="field">
+      <span class="field-label">View</span>
+      <Segmented
+        label="View"
+        options={[
+          { value: 'glass', label: 'See-through', title: 'A glass lava lamp, with wax wherever the chemical is concentrated' },
+          { value: 'solid', label: 'Opaque', title: 'Only the pattern on the surface, in the chosen colour map' },
+        ]}
+        bind:value={settings.look}
+      />
+    </div>
+    <div class="field">
+      <span class="field-label">Chemistry runs in</span>
+      <Segmented
+        label="Chemistry runs in"
+        options={[
+          { value: 'solid', label: 'The whole body' },
+          { value: 'skin', label: 'Only the skin' },
+        ]}
+        bind:value={settings.filling}
+      />
+      <p>
+        {#if settings.filling === 'skin'}
+          The inside is empty, as for a real coat. Rings now need a thinner tail, under 1 / k₊ instead of 1.84 / k₊, so
+          the cat's tail rings less cleanly.
+        {:else}
+          Blobs form all through the body. Real coat patterns form only in the skin.
+        {/if}
+      </p>
+    </div>
+
     <Slider
       label="Cut away"
       tex="z"
@@ -90,7 +121,7 @@
     margin-bottom: 6px;
     font-size: 0.95rem;
   }
-  .upload + :global(.slider) {
+  .field + :global(.slider) {
     margin-top: 12px;
   }
   .upload {

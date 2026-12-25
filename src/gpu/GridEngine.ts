@@ -56,6 +56,8 @@ function summariseHealth(data: Float32Array): Health {
 export abstract class GridEngine {
   readonly gl: WebGL2RenderingContext;
   readonly format: FloatFormat;
+  /** Drawn by the CPU, for want of a graphics card (or permission to use it): tens of times slower. */
+  readonly software: boolean;
   protected readonly vertexSource = vertexSource;
   /** Samples texels as hard-edged cells, to show grid-scale artefacts as they are. */
   protected readonly nearestSampler: WebGLSampler;
@@ -91,6 +93,9 @@ export abstract class GridEngine {
     if (!gl) throw new GLError('WebGL2 is not available in this browser.');
     this.gl = gl;
     this.format = chooseFloatFormat(gl);
+    const info = gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    this.software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer);
     this.healthProgram = new Program(gl, vertexSource, healthSource);
     this.probeRead = new AsyncReadback(gl);
     this.rectRead = new AsyncReadback(gl);
@@ -107,11 +112,13 @@ export abstract class GridEngine {
 
   /** The step shader's source, with `#pragma REACTION` where the model's term goes. */
   protected abstract readonly stepSource: string;
+  /** The vertex shader that decides which texels a step covers: by default, all of them. */
+  protected readonly stepVertexSource: string = vertexSource;
 
   /** Compiles the step shader for a model by splicing in its reaction term. */
   setModel(model: ReactionModel): void {
     const source = this.stepSource.replace('#pragma REACTION', model.glslReaction);
-    const program = new Program(this.gl, vertexSource, source);
+    const program = new Program(this.gl, this.stepVertexSource, source);
     this.stepProgram?.dispose();
     this.stepProgram = program;
   }
@@ -136,6 +143,8 @@ export abstract class GridEngine {
     this.current = 0;
     gl.bindTexture(gl.TEXTURE_2D, this.targets[0].texture);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RGBA, gl.FLOAT, data);
+    // Steps may skip texels that never change, so those must be right in both.
+    this.blit(this.targets[0], this.targets[1]);
   }
 
   protected get loaded(): boolean {
@@ -148,7 +157,7 @@ export abstract class GridEngine {
   }
 
   /** Runs `program` over every texel, reading the current state and writing the other target. */
-  protected pass(program: Program): void {
+  protected pass(program: Program, draw = () => this.drawFullscreen()): void {
     const { gl } = this;
     const targets = this.targets!;
     gl.bindFramebuffer(gl.FRAMEBUFFER, targets[1 - this.current].framebuffer);
@@ -156,7 +165,7 @@ export abstract class GridEngine {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, targets[this.current].texture);
     program.int('u_state', 0);
-    this.drawFullscreen();
+    draw();
     this.current = 1 - this.current;
   }
 

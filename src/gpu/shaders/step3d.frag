@@ -2,9 +2,9 @@
 // One explicit Euler step of  ∂s/∂t = D ∇²s + R(s)  on a 3D grid of voxels.
 //
 // The n×n×n grid is stored as an atlas of n×n slices (see src/sim/volume.ts).
-// Each texel holds (u, v, sdf, 1); only voxels inside the shape (sdf < 0) are
-// simulated. A neighbour outside the shape or the grid is replaced by the
-// voxel itself, so nothing flows through the surface (no-flux boundary).
+// Each texel holds (u, v, sdf, live); only live voxels are simulated. A
+// neighbour that isn't live, or is off the grid, is replaced by the voxel
+// itself, so nothing flows through the surface (no-flux boundary).
 precision highp float;
 precision highp int;
 precision highp sampler2D;
@@ -29,7 +29,7 @@ ivec2 texelOf(ivec3 v) {
 vec2 neighbour(ivec3 q, vec2 self) {
   if (any(lessThan(q, ivec3(0))) || any(greaterThanEqual(q, ivec3(u_n)))) return self;
   vec4 s = texelFetch(u_state, texelOf(q), 0);
-  return s.z < 0.0 ? s.xy : self;
+  return s.w > 0.5 ? s.xy : self;
 }
 
 vec2 reaction(vec2 s, vec4 p) {
@@ -40,8 +40,8 @@ void main() {
   ivec2 t = ivec2(gl_FragCoord.xy);
   vec4 c = texelFetch(u_state, t, 0);
   ivec3 v = voxelOf(t);
-  if (c.z >= 0.0 || v.z >= u_n) {
-    outState = c;  // outside the shape, or a spare tile: frozen
+  if (c.w < 0.5 || v.z >= u_n) {
+    outState = c;  // no chemistry here, or a spare tile: frozen
     return;
   }
   vec2 sum = neighbour(v + ivec3(1, 0, 0), c.xy) + neighbour(v - ivec3(1, 0, 0), c.xy)

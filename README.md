@@ -4,7 +4,7 @@ An interactive, GPU-accelerated explorer for Turing patterns and the mathematics
 Tune the chemistry in real time, paint with the cursor, and watch linear stability theory predict
 (and sometimes fail to predict) the patterns that emerge.
 
-![A cat simulated with the Gierer–Meinhardt model: round spots on its body and head, and rings all along its thin, curled tail](docs/cat.png)
+![A see-through glass cat on a lamp base, simulated with the Gierer–Meinhardt model: glowing blobs of wax through its body and head, and rings along its thin, curled tail](docs/cat.png)
 
 *One set of Gierer–Meinhardt parameters, run through the volume of a cat: the body has room for spots,
 the thin tail only for rings. Rendered by the app's 3D mode.*
@@ -30,6 +30,11 @@ the thin tail only for rings. Rendered by the app's 3D mode.*
   unstable band), as linear theory predicts; a unit test checks the cat's tail and body against
   that. (The cat is simulated as a solid; a skin-only tail would have to be thinner, see
   [Architecture](#architecture).) Orbit, zoom, slice the shape open with a cut plane, and paint chemical directly onto it.
+- **See-through or opaque.** By default a 3D shape is a lava lamp: glass, with wax wherever the chemical
+  is concentrated, so you see the blobs inside. Switch to opaque for the coat pattern alone, in any
+  colour map.
+- **Whole body or only the skin.** Run the chemistry through the whole shape, or just in a thin skin, as
+  in a real coat, and compare what the tail does.
 - **Paint and erase** chemical with the mouse or touch.
 - **Parameter map** coloured by linear stability regime (Turing, stable, oscillatory, saddle), with
   click-to-explore and a **sweep mode** that runs the entire map at once in the simulation.
@@ -94,24 +99,28 @@ come back through a pixel buffer and a fence a frame or two later (`AsyncReadbac
 health probe copies the state it measures so a healthy answer can still become the checkpoint.
 
 **3D.** An n³ grid is stored as an atlas of n×n slices in one 2D texture, so a 3D step is still a
-single full-screen pass. Each texel holds (u, v, sdf, 1), where `sdf` is the signed distance to the
-domain's surface. Voxels outside are frozen, and outside neighbours are replaced by the voxel itself,
-giving a no-flux boundary on any shape. The cube, sphere and torus are analytic SDFs; the cat is a
+single full-screen pass. Each texel holds (u, v, sdf, live), where `sdf` is the signed distance to the
+shape's surface and `live` marks the voxels that are simulated: the whole inside, or a skin two voxels
+deep. The rest are frozen, and neighbours that aren't live are replaced by the voxel itself, giving a
+no-flux boundary on any shape. A step draws only the 8×8 blocks of the atlas that hold live voxels, since
+the cat fills just 7% of its grid. The cube, sphere and torus are analytic SDFs; the cat is a
 bundled mesh, made from a text prompt on a local GPU with `tools/generate-mesh` (see its README for
 how, and for the licences of the models that made it).
 It and uploaded meshes are
 voxelised by casting rays along all three axes (crossing parity or non-zero winding, then a 2-of-3
 vote, so holes and overlapping parts don't break it) and turned into an SDF with a Felzenszwalb
-distance transform. The renderer sphere-traces the SDF with trilinear sampling and colours the
-surface by the concentration just beneath it; the brush uses the same camera on the CPU to find the
+distance transform. The opaque view sphere-traces the SDF with trilinear sampling and colours the
+surface by the concentration just beneath it. The see-through view (`shaders/glass.frag`) refracts the ray
+there and marches on until it meets wax. If the frame rate stays low, `QualityGovernor` lowers the
+resolution and the steps per frame; the brush uses the same camera on the CPU to find the
 voxel under the pointer.
 
-The 3D view simulates the whole volume of the shape, whereas real coat patterns form in a thin skin
+By default the 3D view simulates the whole volume of the shape, whereas real coat patterns form in a thin skin
 layer. Murray's argument holds for both, but skin has the stricter limit: the first mode around a tube
 of radius r has wavenumber 1/r in a skin and 1.84/r in a solid, so clean rings are guaranteed only for
 r < 1/k₊ (about 2.3 voxels at the cat's settings) rather than r < 1.84/k₊ (about 4.2). The cat's tail
 lies between the two, so it rings here because it is solid; with these settings a skin-only cat's tail
-would not ring as cleanly. The explainer says so too.
+would not ring as cleanly, which skin mode shows.
 
 **Correctness.** The analysis layer is pure TypeScript with no DOM dependencies and is unit-tested:
 
@@ -155,7 +164,6 @@ The page explains each step; see `src/content/Explainer.svelte`.
 - [ ] Overlay the measured FFT spectrum on the dispersion plot.
 - [ ] WebGPU compute backend behind the same `Simulator` interface.
 - [ ] Spatially varying parameters painted by the user.
-- [ ] Surface (skin-only) reaction–diffusion on meshes, alongside the volumetric mode.
 - [ ] Voxelise large meshes in a Web Worker so the page stays responsive.
 
 ## References

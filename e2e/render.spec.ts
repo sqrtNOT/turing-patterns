@@ -39,3 +39,19 @@ test('Gray–Scott spots on the cat', async ({ page }) => {
   }, FIXTURE);
   expect(png(image)).toMatchSnapshot('gray-scott-cat.png');
 });
+
+test('Schnakenberg blobs in the glass cat', async ({ page }) => {
+  const image = await page.evaluate(async (path) => {
+    const { renderShape }: Fixture = await import(/* @vite-ignore */ path);
+    return renderShape('schnakenberg', 'Classic', 'cat', 5_000, 'glass');
+  }, FIXTURE);
+  expect(png(image)).toMatchSnapshot('schnakenberg-glass-cat.png');
+});
+
+test('Gray–Scott in the skin of the glass cat', async ({ page }) => {
+  const image = await page.evaluate(async (path) => {
+    const { renderShape }: Fixture = await import(/* @vite-ignore */ path);
+    return renderShape('gray-scott', 'Spots', 'cat', 3_000, 'glass', 'skin');
+  }, FIXTURE);
+  expect(png(image)).toMatchSnapshot('gray-scott-skin-cat.png');
+});
