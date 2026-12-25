@@ -20,9 +20,6 @@
 
 <Panel title="Simulation" blurb="Speed, time step and how space is discretised." collapsible bind:open={panels.simulation}>
   <Slider {...stepsPerFrame} bind:value={settings.stepsPerFrame} />
-  {#if runtime.eased}
-    <p class="eased">Running at reduced speed or detail to stay smooth on this device. Fewer voxels helps most.</p>
-  {/if}
   <Slider {...dt} warning={dtWarning} control="dt" bind:value={settings.dt} />
   {#if settings.dimension === '2d'}
     <div class="field" {@attach spot('stencil')}>
@@ -56,13 +53,16 @@
       />
     </div>
   {:else}
-    <div class="field">
+    <div class="field" {@attach spot('volumeSize')}>
       <span class="field-label">Grid</span>
       <Segmented
         label="Voxels per side"
         options={VOLUME_SIZES.map((n) => ({ value: n, label: `${n}³` }))}
         bind:value={settings.volumeSize}
       />
+      {#if runtime.eased}
+        <p class="eased">Running at reduced speed or detail to stay smooth on this device. Fewer voxels helps most.</p>
+      {/if}
     </div>
   {/if}
 </Panel>

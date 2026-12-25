@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resetSimulation, runtime, settings } from '../state.svelte';
   import { canRecord } from './recorder';
+  import { pointAt } from './spotlight.svelte';
 
   let copied = $state(false);
 
@@ -42,6 +43,13 @@
     <div><dt>steps</dt><dd>{runtime.steps.toLocaleString()}</dd></div>
     <div><dt>t</dt><dd>{(runtime.steps * settings.dt).toFixed(0)}</dd></div>
     <div><dt>fps</dt><dd>{runtime.fps}</dd></div>
+    {#if runtime.eased}
+      <button
+        class="eased"
+        title="Running at reduced speed or detail to stay smooth on this device. Click to change the grid size."
+        onclick={() => pointAt(['volumeSize'])}>reduced</button
+      >
+    {/if}
   </dl>
   <div class="group">
     {#if canRecord}
@@ -148,6 +156,15 @@
   .stats div {
     display: flex;
     gap: 6px;
+  }
+  .eased {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--warn);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
   .stats dt {
     color: var(--muted);

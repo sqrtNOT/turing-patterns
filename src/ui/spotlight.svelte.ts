@@ -14,6 +14,7 @@ export const panels = $state<Record<FoldedPanel, boolean>>({ chemistry: false, s
 const PANEL_OF: Readonly<Record<string, FoldedPanel | null>> = {
   dt: 'simulation',
   stencil: 'simulation',
+  volumeSize: 'simulation',
   channel: 'display',
   cut: null,
 };

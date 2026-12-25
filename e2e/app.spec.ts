@@ -59,6 +59,28 @@ test('the 3D view switches between see-through and opaque, and between body and 
   expect(errors).toEqual([]);
 });
 
+test('says when it runs at reduced speed, and where to change that', async ({ page }) => {
+  // Software rendering always counts as slow.
+  await page.goto('./#model=gray-scott&dim=3d&shape=sphere&vol=64&look=solid');
+  await expect(page.getByText('Fewer voxels helps most')).toBeHidden();
+  await page.getByRole('button', { name: 'reduced' }).click();
+  await expect(page.getByText('Fewer voxels helps most')).toBeVisible();
+  await expect(page.getByRole('radiogroup', { name: 'Voxels per side' })).toBeInViewport();
+});
+
+test('every formula has valid markup', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('math').first()).toBeAttached();
+  // Firefox refuses a subscript with more than a base and an index, for one.
+  const broken = await page.evaluate(() => {
+    const parts: Record<string, number> = { msub: 2, msup: 2, mfrac: 2, munder: 2, mover: 2, msubsup: 3, munderover: 3 };
+    return [...document.querySelectorAll('math *')]
+      .filter((el) => el.localName in parts && el.children.length !== parts[el.localName])
+      .map((el) => el.outerHTML);
+  });
+  expect(broken).toEqual([]);
+});
+
 test('choosing a preset starts it from scratch', async ({ page }) => {
   await page.goto('./#model=gray-scott');
   await expect.poll(() => steps(page), { timeout: 30_000 }).toBeGreaterThan(2_000);

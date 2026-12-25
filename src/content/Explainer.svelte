@@ -58,7 +58,7 @@
       where <Katex tex="J" /> is the Jacobian of the reaction terms. A Turing instability needs the uniform state to be
       stable without diffusion (<Katex tex={String.raw`\operatorname{tr} J < 0,\ \det J > 0`} />) while
       <Katex tex={String.raw`\det(J - k^2 D)`} /> turns negative for some band of <Katex tex="k" />. The fastest-growing
-      mode predicts the spacing <Katex tex={String.raw`2\pi / k_{\max}`} />. The <em>Dispersion relation</em> panel draws
+      mode predicts the spacing <Katex tex={String.raw`2\pi / k_{\mathrm{max}}`} />. The <em>Dispersion relation</em> panel draws
       this curve live and compares it with the spacing measured from the running simulation by FFT.
     </p>
   </section>
