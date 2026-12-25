@@ -14,7 +14,8 @@ export default defineConfig({
   workers: 1,
   timeout: 120_000,
   forbidOnly: CI,
-  reporter: CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  // 'github' puts failures on the run's page, readable without signing in.
+  reporter: CI ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
   expect: {
     // Rendered patterns are compared with a little room for rounding.
     toMatchSnapshot: { maxDiffPixelRatio: 0.002, threshold: 0.1 },

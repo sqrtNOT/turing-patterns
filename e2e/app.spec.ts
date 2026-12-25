@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 /** Fails the test on any uncaught error or console error in the page. */
@@ -130,15 +130,33 @@ test('every setting survives a page reload through the URL', async ({ page }) =>
 });
 
 test('records the canvas to a video', async ({ page }) => {
-  await page.goto('./');
-  await expect.poll(() => steps(page), { timeout: 30_000 }).toBeGreaterThan(0);
+  await page.goto('./#model=schnakenberg&grid=128');
+  // Let the pattern grow, so the recording has something to show.
+  await expect.poll(() => steps(page), { timeout: 60_000 }).toBeGreaterThan(4_000);
   await page.getByRole('button', { name: 'Slow' }).click();
   await expect(page.getByRole('button', { name: 'Slow' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Record video' }).click();
   await expect(page.getByRole('button', { name: /Stop recording \(0:0[1-9]\)/ })).toBeVisible({ timeout: 10_000 });
   const [video] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Stop recording/ }).click()]);
   expect(video.suggestedFilename()).toMatch(/^turing-schnakenberg-2d-\d+\.(webm|mp4)$/);
-  expect(statSync(await video.path()).size).toBeGreaterThan(10_000);
+  // Its size depends on how many frames the machine managed, so play it instead and look for the pattern.
+  const file = readFileSync(await video.path()).toString('base64');
+  const colours = await page.evaluate(async (data) => {
+    const player = document.createElement('video');
+    player.muted = true;
+    player.src = URL.createObjectURL(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))]));
+    await new Promise((resolve, reject) => {
+      player.requestVideoFrameCallback(resolve); // a frame is ready to be copied
+      player.onerror = () => reject(new Error(player.error?.message ?? 'The video does not play'));
+      player.play().catch(reject);
+    });
+    const copy = document.createElement('canvas');
+    copy.width = copy.height = 64;
+    const ctx = copy.getContext('2d')!;
+    ctx.drawImage(player, 0, 0, 64, 64);
+    return new Set(new Uint32Array(ctx.getImageData(0, 0, 64, 64).data.buffer)).size;
+  }, file);
+  expect(colours).toBeGreaterThan(10);
 });
 
 test("a preset's experiment opens the panel with its control", async ({ page }) => {
@@ -203,7 +221,7 @@ const cubePly = () =>
 
 test('a 3D model dropped on the view becomes the domain', async ({ page }) => {
   const errors = watchForErrors(page);
-  await page.goto('./#model=schnakenberg&vol=64');
+  await page.goto('./#model=schnakenberg&vol=64&look=solid');
   await page.evaluate((obj) => {
     const data = new DataTransfer();
     data.items.add(new File([obj], 'cube.obj'));
